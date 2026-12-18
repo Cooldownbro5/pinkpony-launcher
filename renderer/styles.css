@@ -27,7 +27,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 
 /* ================= top bar ================= */
 .top{height:78px;display:flex;align-items:center;gap:11px;padding:0 0 0 22px;
-     -webkit-app-region:drag}
+     -webkit-app-region:drag;position:relative;z-index:20}
 .logo{display:flex;align-items:center;gap:12px;margin-right:6px}
 /* The real pony, cut out of the artwork. No gradient tile behind it - the
    art carries its own glow and a plate under it just makes a badge. */
@@ -67,7 +67,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .wbtns button.x:hover{background:#E23B5A;color:#fff}
 
 /* ================= shell ================= */
-.shell{display:flex;gap:16px;height:calc(100% - 78px);padding:0 20px 18px}
+.shell{display:flex;gap:16px;height:calc(100% - 78px);padding:0 20px 18px;position:relative;z-index:1}
 
 /* ---------------- sidebar ---------------- */
 .side{width:184px;flex:none;display:flex;flex-direction:column;gap:4px;

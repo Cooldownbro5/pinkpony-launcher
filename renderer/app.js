@@ -622,6 +622,13 @@ let accounts = { accounts: [], active: null };
 const faceUrl = (uuid, size) =>
   `https://mc-heads.net/avatar/${encodeURIComponent(uuid)}/${size}`;
 
+/* One dropdown at a time. The bell and the friends status button keep their
+   clicks to themselves, so opening one used to leave another open under it. */
+function closeMenus() {
+  ['accMenu', 'notifMenu', 'friendStatusMenu'].forEach((id) => { const m = $(id); if (m) m.hidden = true; });
+  $('friendStatus')?.setAttribute('aria-expanded', 'false');
+}
+
 /* The header button opens the switcher rather than signing in directly. With
    one account that is one extra click; with three it is the only way to change
    which one launches, and a launcher that can only ever use the account you
@@ -629,8 +636,10 @@ const faceUrl = (uuid, size) =>
 $('acct').onclick = () => {
   const menu = $('accMenu');
   if (!menu) return;
-  menu.hidden = !menu.hidden;
-  if (!menu.hidden) drawAccounts();
+  const open = menu.hidden;
+  closeMenus();
+  menu.hidden = !open;
+  if (open) drawAccounts();
 };
 
 document.addEventListener('click', (e) => {
@@ -1419,8 +1428,10 @@ function wireStatus() {
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.onclick = (e) => {
     e.stopPropagation();
-    menu.hidden = !menu.hidden;
-    btn.setAttribute('aria-expanded', String(!menu.hidden));
+    const open = menu.hidden;
+    closeMenus();
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
   };
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -2825,7 +2836,9 @@ function wireHeaderIcons() {
     bell.onclick = (e) => {
       e.stopPropagation();
       drawNotifications();
-      menu.hidden = !menu.hidden;
+      const open = menu.hidden;
+      closeMenus();
+      menu.hidden = !open;
     };
     document.addEventListener('click', (e) => {
       if (menu.hidden) return;

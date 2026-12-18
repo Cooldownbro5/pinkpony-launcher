@@ -49,7 +49,12 @@ body::before{
                          -40px 340px,-40px 340px,30px 480px}
 }
 @media (prefers-reduced-motion: reduce){ body::before{animation:none} }
-.top, .shell{position:relative;z-index:1}
+/* The top bar sits above the page: its dropdowns (accounts, notifications) open
+   down over the panels, the friends list included. */
+.shell{position:relative;z-index:1}
+.top{position:relative;z-index:20}
+/* Panels are see-through this season; a dropdown over them must not be. */
+.accmenu, .notifmenu, .fmenu, .launchmenu, .profmenu{background:#10153A}
 
 /* Frost: a cold light along the top edge of the panels. */
 .panel, .side, .modpanel, .tile{
