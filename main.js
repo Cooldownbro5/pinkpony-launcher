@@ -1189,6 +1189,77 @@ function detachedJava(p) {
   return { path: p, detach: false };
 }
 
+/*
+ * ONE SET OF RESOURCE PACKS AND SCHEMATICS FOR EVERY GAME (1.3.24).
+ *
+ * The second game has its own folder, so the packs and schematics stayed
+ * behind in the first one. Those two folders in an extra game are now links to
+ * the main game's, so whatever is put in one is in both straight away.
+ *
+ * Anything the extra folder already had is moved into the main one first.
+ * Nothing is ever written over or deleted: a different file with the same name
+ * goes in as "name (2)", and one that is the same stays in "<folder>-old".
+ * If a link can't be made the folder is left as it was.
+ */
+const SHARED_FOLDERS = ['resourcepacks', 'schematics'];
+
+function sameThing(a, b) {
+  const x = fs.lstatSync(a), y = fs.lstatSync(b);
+  if (x.isDirectory() !== y.isDirectory()) return false;
+  if (!x.isDirectory()) return x.isFile() && y.isFile() && x.size === y.size && fs.readFileSync(a).equals(fs.readFileSync(b));
+  const p = fs.readdirSync(a).sort(), q = fs.readdirSync(b).sort();
+  return p.length === q.length && p.every((n, i) => n === q[i] && sameThing(path.join(a, n), path.join(b, n)));
+}
+
+function freeName(dir, name) {
+  const ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+  for (let n = 2; ; n++) {
+    const to = path.join(dir, `${stem} (${n})${ext}`);
+    if (!fs.existsSync(to)) return to;
+  }
+}
+
+function isLink(p) {
+  try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; }
+}
+
+function shareFolder(baseDir, dir, name) {
+  const main = path.join(baseDir, name), mine = path.join(dir, name);
+  fs.mkdirSync(main, { recursive: true });
+  if (isLink(mine)) {
+    let to = '';
+    try { to = fs.realpathSync(mine); } catch { /* it points at nothing */ }
+    if (to === fs.realpathSync(main)) return;
+    fs.unlinkSync(mine);                 // only the link, never what it points at
+  }
+  let old = '';
+  if (fs.existsSync(mine)) {
+    for (const f of fs.readdirSync(mine)) {
+      const from = path.join(mine, f), to = path.join(main, f);
+      if (!fs.existsSync(to)) fs.renameSync(from, to);
+      else if (!sameThing(from, to)) fs.renameSync(from, freeName(main, f));
+    }
+    if (fs.readdirSync(mine).length) {
+      old = path.join(dir, `${name}-old`);
+      if (fs.existsSync(old)) old = freeName(dir, `${name}-old`);
+      fs.renameSync(mine, old);
+    } else fs.rmdirSync(mine);
+  }
+  try {
+    fs.symlinkSync(main, mine, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (e) {
+    if (old) fs.renameSync(old, mine); else fs.mkdirSync(mine, { recursive: true });
+    throw e;
+  }
+}
+
+function shareFolders(baseDir, dir) {
+  for (const name of SHARED_FOLDERS) {
+    try { shareFolder(baseDir, dir, name); }
+    catch (e) { console.warn(`sharing ${name}:`, e?.message || e); }   // never a failed launch
+  }
+}
+
 function seedInstance(baseDir, dir) {
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -3340,7 +3411,7 @@ async function launchOne(opts, held) {
   let gameDir = baseDir;
   for (let n = 2; games.has(gameDir) && n <= MAX_GAMES + 1; n++) gameDir = `${baseDir}-${n}`;
   const extra = gameDir !== baseDir;
-  if (extra) seedInstance(baseDir, gameDir);
+  if (extra) { seedInstance(baseDir, gameDir); shareFolders(baseDir, gameDir); }
   // Taken now, not when java starts: two quick clicks must not get one folder.
   games.set(gameDir, { uuid: account.uuid, name: account.name });
   held.dir = gameDir;
