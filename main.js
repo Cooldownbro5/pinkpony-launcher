@@ -1260,6 +1260,69 @@ function shareFolders(baseDir, dir) {
   }
 }
 
+/*
+ * THE PLAYER'S OWN MODS IN EVERY GAME (1.3.25).
+ *
+ * The mods folder can't be one link like the packs: every game has to be able
+ * to get its own Pink Pony jar while another one is running and holding its
+ * own. So the mods the player put in the main folder are copied into an extra
+ * game's just before it starts. Pink Pony, Fabric API and the FPS Boost and
+ * shader jars are left to the launcher, as before.
+ *
+ * What was copied is listed in mods/.pinkpony-copied.json. Only those are ever
+ * taken out again, when they are gone or switched off in the main folder. A
+ * jar the player put in the extra folder by hand is never touched, and the
+ * same mod isn't put beside it a second time - that would stop the game.
+ */
+const COPIED = '.pinkpony-copied.json';
+
+function modIdOf(full) {
+  const id = describeJar(path.basename(full), full).id;
+  if (id) return id;
+  try {
+    const info = zipRead(fs.readFileSync(full), 'mcmod.info');           // Forge, 1.8.9
+    const m = info && /"modid"\s*:\s*"([^"]+)"/.exec(info.toString('utf8'));
+    return m ? m[1] : '';
+  } catch { return ''; }
+}
+
+function shareMods(baseDir, dir) {
+  const main = path.join(baseDir, 'mods'), mine = path.join(dir, 'mods');
+  if (!fs.existsSync(main)) return;
+  fs.mkdirSync(mine, { recursive: true });
+  const list = path.join(mine, COPIED);
+  let copied = {};
+  try { copied = JSON.parse(fs.readFileSync(list, 'utf8')) || {}; } catch { /* the first time */ }
+
+  const ours = new Set(Object.values(readShaderManifest(main).files));
+  const want = fs.readdirSync(main).filter((f) => /\.jar$/i.test(f) && !isCoreJar(f) && !ours.has(f)
+    && fs.statSync(path.join(main, f)).isFile());
+  const still = (f) => {                              // the copy is there, and still the one put there
+    try { return fs.statSync(path.join(mine, f)).size === copied[f].size; } catch { return false; }
+  };
+  for (const f of Object.keys(copied)) {
+    if (want.includes(f)) continue;
+    if (path.basename(f) === f && still(f)) fs.unlinkSync(path.join(mine, f));
+    delete copied[f];
+  }
+  const here = new Set(fs.readdirSync(mine).filter((f) => /\.jar$/i.test(f) && !copied[f])
+    .map((f) => modIdOf(path.join(mine, f))).filter(Boolean));
+  for (const f of want) {
+    const from = path.join(main, f), to = path.join(mine, f), st = fs.statSync(from);
+    if (copied[f] && still(f) && copied[f].size === st.size && copied[f].at === Math.round(st.mtimeMs)) continue;
+    if (!copied[f] && (fs.existsSync(to) || here.has(modIdOf(from)))) continue;      // the player's own copy
+    try {
+      fs.copyFileSync(from, to + '.part');
+      fs.renameSync(to + '.part', to);
+      copied[f] = { size: st.size, at: Math.round(st.mtimeMs) };
+    } catch (e) {
+      try { fs.unlinkSync(to + '.part'); } catch { /* not there */ }
+      console.warn('copying a mod:', e?.message || e);
+    }
+  }
+  fs.writeFileSync(list, JSON.stringify(copied, null, 2));
+}
+
 function seedInstance(baseDir, dir) {
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -3411,7 +3474,11 @@ async function launchOne(opts, held) {
   let gameDir = baseDir;
   for (let n = 2; games.has(gameDir) && n <= MAX_GAMES + 1; n++) gameDir = `${baseDir}-${n}`;
   const extra = gameDir !== baseDir;
-  if (extra) { seedInstance(baseDir, gameDir); shareFolders(baseDir, gameDir); }
+  if (extra) {
+    seedInstance(baseDir, gameDir);
+    shareFolders(baseDir, gameDir);
+    try { shareMods(baseDir, gameDir); } catch (e) { console.warn('sharing mods:', e?.message || e); }   // never a failed launch
+  }
   // Taken now, not when java starts: two quick clicks must not get one folder.
   games.set(gameDir, { uuid: account.uuid, name: account.name });
   held.dir = gameDir;
