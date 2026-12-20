@@ -1,12 +1,13 @@
 {
   "name": "pinkpony-launcher",
-  "version": "1.3.27",
+  "version": "1.3.28",
   "description": "Pink Pony launcher",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --publish never",
     "test:packaged": "node scripts/test-packaged.js",
+    "test:java": "node scripts/test-java.js",
     "release": "electron-builder --win --publish always"
   },
   "author": "Pink Pony",
@@ -33,6 +34,7 @@
       "preload.js",
       "report.js",
       "redact.js",
+      "java.js",
       "renderer/**/*",
       "!**/*.map",
       "!**/node_modules/*/{test,__tests__,doc,docs,example,examples}/**"

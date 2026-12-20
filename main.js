@@ -29,6 +29,7 @@ const dns = require('dns').promises;
 const fs = require('fs');
 const http = require('http');
 const report = require('./report');
+const javaRules = require('./java');
 const crypto = require('crypto');
 
 const STORE = path.join(app.getPath('userData'), 'account.json');
@@ -3210,28 +3211,20 @@ function sha1Of(file) {
 }
 
 async function ensureJava(root, mcVersion, customPath) {
+  // Which Java fits which version, and why 1.8.9 needs exactly 8: java.js.
   let need;
+  let offline = false;
   try {
     need = await versionJavaNeed(mcVersion);
   } catch (e) {
-    // Mojang unreachable: do exactly what this launcher always did - the Java
-    // from Settings, else whatever `java` is on the PATH - rather than refuse
-    // a launch that has worked every day until now.
-    return { path: customPath || undefined, major: javaMajor(customPath || 'java') };
+    // Mojang unreachable. Work the need out from what is on disk; a version
+    // that is not known stays on the old behaviour - the Java from Settings,
+    // else whatever `java` is on the PATH.
+    need = javaRules.offlineNeed(root, mcVersion,
+      { readFile: (f) => fs.readFileSync(f, 'utf8'), forge: isForgeLine(mcVersion) });
+    if (!need) return { path: customPath || undefined, major: javaMajor(customPath || 'java') };
+    offline = true;
   }
-
-  if (customPath) {
-    const have = javaMajor(customPath);
-    if (have >= need.major) return { path: customPath, major: have };
-    addEvent('java', `Skipped the Java set in Settings for ${mcVersion}`,
-      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major}`);
-  }
-
-  // The Java already on the PATH, if it is new enough. This is what every
-  // 1.21.1 launch has used from the start, and keeping it means that line sees
-  // no change at all and nobody downloads a runtime they did not need.
-  const system = javaMajor('java');
-  if (system >= need.major) return { path: undefined, major: system };
 
   const dir = path.join(root, 'runtime', need.component);
   const marker = path.join(dir, '.pinkpony-complete');
@@ -3240,8 +3233,31 @@ async function ensureJava(root, mcVersion, customPath) {
     : process.platform === 'darwin'
       ? path.join(dir, 'jre.bundle', 'Contents', 'Home', 'bin', 'java')
       : path.join(dir, 'bin', 'java');
-  if (fs.existsSync(marker) && fs.existsSync(exe)) return { path: exe, major: need.major };
 
+  // The Java already on this computer, if one fits. For 1.21.1 that is the
+  // PATH Java it has always used, so that line sees no change at all.
+  const found = javaRules.pickInstalled({
+    need, customPath, majorOf: javaMajor,
+    runtimeExe: fs.existsSync(marker) ? exe : null,
+    exists: (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } },
+    candidates: need.major <= 8 ? javaRules.java8Candidates({
+      listDir: (d) => { try { return fs.readdirSync(d); } catch { return []; } }
+    }) : [],
+    skipped: (have) => addEvent('java', `Skipped the Java set in Settings for ${mcVersion}`,
+      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major <= 8 ? 'exactly ' : ''}${need.major}`)
+  });
+  if (found) return found;
+  if (offline) throw new Error(javaRules.missingMessage(mcVersion, need, 'Mojang could not be reached to download it'));
+
+  try {
+    return await downloadJava(need, dir, marker, exe);
+  } catch (e) {
+    throw new Error(javaRules.missingMessage(mcVersion, need, e?.message || String(e)));
+  }
+}
+
+/* Mojang's own runtime for this version, into <root>/runtime/<component>/. */
+async function downloadJava(need, dir, marker, exe) {
   say(6, `Getting Java ${need.major}…`);
   const all = await fetch(MOJANG_RUNTIMES).then((r) => r.json());
   const pick = all?.[runtimePlatform()]?.[need.component]?.[0];
