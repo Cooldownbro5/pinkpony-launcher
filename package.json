@@ -1,6 +1,6 @@
 {
   "name": "pinkpony-launcher",
-  "version": "1.3.25",
+  "version": "1.3.26",
   "description": "Pink Pony launcher",
   "main": "main.js",
   "scripts": {
@@ -30,6 +30,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "report.js",
+      "redact.js",
       "renderer/**/*",
       "!**/*.map",
       "!**/node_modules/*/{test,__tests__,doc,docs,example,examples}/**"

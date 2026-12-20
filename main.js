@@ -28,6 +28,7 @@ const net = require('net');
 const dns = require('dns').promises;
 const fs = require('fs');
 const http = require('http');
+const report = require('./report');
 const crypto = require('crypto');
 
 const STORE = path.join(app.getPath('userData'), 'account.json');
@@ -1974,6 +1975,85 @@ function readHwid(settings) {
  */
 ipcMain.handle('app-version', () => app.getVersion());
 
+/*
+ * CRASH AND PROBLEM REPORTS (1.3.26). See report.js for what goes in one.
+ *
+ * report-open builds the report and keeps it here; the player sees every file
+ * exactly as it will be sent. report-send sends that same kept copy - only
+ * the files still ticked - and nothing else, and only because the player
+ * pressed Send. Nothing in here sends on its own. The function at the other
+ * end keeps the report until the Pink Pony bot posts it to the staff channel,
+ * so no Discord webhook or token is anywhere in the launcher.
+ */
+let openReport = null;
+// A launcher run from source can be pointed at a test server; a packaged one never.
+const REPORT_URL = (!app.isPackaged && process.env.PP_REPORT_URL) || `${SB_URL}/functions/v1/problem-report`;
+
+function reportProfiles(s) {
+  return (s.profiles || []).map((p) => ({ id: p.id, name: p.name, mc: p.mc, dir: profileDir(s, p) }));
+}
+
+/** Everything that must never leave this PC, so it can be taken out of every file. */
+function reportSecrets(s) {
+  const out = [s.code, readHwid(s)];
+  try { for (const a of readStore().accounts || []) out.push(...report.tokenStrings(a)); } catch { /* no accounts yet */ }
+  return out.filter(Boolean).map(String);
+}
+
+ipcMain.handle('report-pending', () => {
+  try {
+    const p = report.pending(app.getPath('userData'), reportProfiles(readSettings()));
+    return p ? { profileName: p.profileName, mc: p.mc, describe: p.describe, at: p.at } : null;
+  } catch { return null; }
+});
+
+ipcMain.handle('report-dismiss', () => { report.answered(app.getPath('userData')); return true; });
+
+ipcMain.handle('report-open', (_e, kind) => {
+  const s = readSettings();
+  const userData = app.getPath('userData');
+  const crash = kind === 'crash' ? report.pending(userData, reportProfiles(s)) : null;
+  const prof = crash
+    ? { id: crash.profileId, name: crash.profileName, mc: crash.mc, dir: crash.gameDir }
+    : (() => { const p = activeProfile(s); return { id: p.id, name: p.name, mc: p.mc, dir: profileDir(s, p) }; })();
+  const built = report.collect({
+    gameDir: prof.dir, mc: prof.mc, kind: crash ? 'crash' : 'problem',
+    crashSince: crash ? crash.startedAt : undefined,
+    output: crash ? crash.output : '',
+    userData, settings: s, appVersion: app.getVersion(),
+    java: report.javaOf(userData, prof.id), secrets: reportSecrets(s)
+  });
+  const account = loadAccount();
+  openReport = {
+    kind: crash ? 'crash' : 'problem', exit: crash ? crash.describe + (crash.code && !/\(/.test(crash.describe) ? ` (exit code ${crash.code})` : '') : '',
+    meta: built.meta, files: built.files, player: account?.name || ''
+  };
+  return {
+    kind: openReport.kind, exit: openReport.exit, profileName: prof.name, meta: built.meta,
+    player: openReport.player, signedIn: !!account, hasCode: !!s.code,
+    files: built.files.map(({ id, name, label, text, bytes, on }) => ({ id, name, label, text, bytes, on }))
+  };
+});
+
+ipcMain.handle('report-send', async (_e, req) => {
+  const r = openReport;
+  if (!r) return { ok: false, reason: 'nothing_open' };
+  const s = readSettings();
+  if (!s.code) return { ok: false, reason: 'no_code' };
+  if (!r.player) return { ok: false, reason: 'not_signed_in' };
+  const body = report.payload({
+    code: s.code, player: r.player, kind: r.kind, message: String(req?.message || ''), exit: r.exit,
+    meta: r.meta, files: r.files, include: Array.isArray(req?.include) ? req.include.map(String) : []
+  });
+  const res = await report.send(REPORT_URL, SB_KEY, body);
+  if (res.ok) {
+    openReport = null;
+    if (r.kind === 'crash') report.answered(app.getPath('userData'));
+    addEvent('report', r.kind === 'crash' ? 'Crash report sent to staff' : 'Problem report sent to staff', res.id ? `Report ${res.id}` : '');
+  }
+  return { ok: !!res.ok, reason: res.reason || '', wait: res.wait || '', id: res.id || '' };
+});
+
 ipcMain.handle('cosmetics', async (_e, action, kind, value) => {
   if (action !== 'equip') return { ok: false, reason: 'unknown_action' };
 
@@ -3502,6 +3582,7 @@ async function launchOne(opts, held) {
   }
   if (shaderNote) addEvent('shaders', shaderNote, profile.name);
   const java = await ensureJava(root, mcVersion, settings.javaPath);
+  try { report.rememberJava(app.getPath('userData'), profile.id, java.major); } catch { /* reports only */ }
   if (!extra) carryIfNew(settings, profile);
   if (settings.cloudSync && !extra) {
     say(64, 'Syncing your cloud saves…');
@@ -3550,7 +3631,11 @@ async function launchOne(opts, held) {
     // stuck.
     say(65 + Math.round(pct * 0.30), `Downloading ${p.type}…`);
   });
+  // The last of what the game printed, kept in memory whether or not "Keep
+  // logs" is on: if the game crashes, that is what a crash report needs most.
+  const tail = new report.Tail();
   launcher.on('data', (line) => {
+    tail.push(line);
     if (settings.keepLogs) {
       fs.appendFileSync(path.join(gameDir, 'launcher.log'), line);
     }
@@ -3575,6 +3660,17 @@ async function launchOne(opts, held) {
       } catch { /* logging must never break the close handler */ }
     }
     if (code) addEvent('crash', `Minecraft ${describeExit(code)}`, `${mcVersion} - exit code ${code}`);
+    // Kept to ask "Send the report to staff?" - now, or the next time the
+    // launcher opens if it is closed. Nothing is sent from here.
+    if (code) {
+      try {
+        report.rememberCrash(app.getPath('userData'), {
+          profileId: profile.id, profileName: profile.name, mc: mcVersion, gameDir,
+          describe: describeExit(code), code: String(code), startedAt
+        }, tail.text());
+        if (win && !win.isDestroyed()) win.webContents.send('crash-offer');
+      } catch { /* the crash is still in the activity list */ }
+    }
     // The game has now run at least once, so the hwid exists - the first
     // chance a brand new install has to link this account.
     linkAccount(loadAccount()).catch(() => {});

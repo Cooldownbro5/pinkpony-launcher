@@ -3079,3 +3079,160 @@ window.pp?.onAccountsChanged?.(() => loadAccounts());
     }
   }).catch(() => {});
 })();
+
+/*
+ * CRASH AND PROBLEM REPORTS (1.3.26).
+ *
+ * "Report a problem" in Settings opens this any time. A game that ends with an
+ * error opens it on its own, asking "Pink Pony crashed. Send the report to
+ * staff?" - straight away, or the next time the launcher opens if it was
+ * closed. Everything shown in the preview is exactly what Send sends; nothing
+ * is sent any other way. Files can be unticked.
+ */
+(function reports() {
+  const el = (id) => document.getElementById(id);
+  const gate = el('reportGate');
+  if (!gate || !window.pp?.reportOpen) return;
+  const text = el('repText'), files = el('repFiles'), pre = el('repPre'), note = el('repNote'), send = el('repSend');
+  let cur = null;            // what report-open gave back
+  let shown = '';            // the file in the preview
+  let busy = false;
+
+  const size = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+  const say = (msg, cls) => { note.textContent = msg || ''; note.className = 'repnote' + (cls ? ' ' + cls : ''); };
+  const WORDS = {
+    invalid_code: 'Your access code was not accepted. Check it on the Settings page.',
+    wrong_account: 'This Minecraft account is not the one your code belongs to. Switch to that account and try again.',
+    no_code: 'Put your access code in first - reports are checked against it so they can\'t be spammed.',
+    not_signed_in: 'Sign in to Minecraft first.',
+    too_short: 'Say a little more about what went wrong (at least 10 characters).',
+    too_big: 'That is too much to send at once. Untick a big file and try again.',
+    busy: 'Staff have had a lot of reports today. Please try again tomorrow, or ask in the Discord.',
+    offline: 'Could not reach Pink Pony. Check your internet and try again.',
+    nothing_open: 'That report has gone - close this and open it again.',
+    bad_file: 'Something in the report could not be sent. Close this and open it again.'
+  };
+  const reason = (r) => r.reason === 'rate_limited'
+    ? (r.wait === 'minute' ? 'You just sent one. Wait a minute before sending another.'
+      : r.wait === 'hour' ? 'You have sent a few reports this hour. Please wait an hour.'
+      : 'You have sent the most reports for today. Please try again tomorrow.')
+    : WORDS[r.reason] || 'Pink Pony could not take the report right now. Please try again later, or ask in the Discord.';
+
+  function need() { return cur?.kind === 'problem' ? 10 : 0; }
+  function update() {
+    const n = text.value.trim().length;
+    el('repCount').textContent = need() && n < need() ? `${need() - n} more characters` : `${text.value.length} / 1500`;
+    const ticked = cur ? cur.files.filter((f) => f.on).length : 0;
+    send.disabled = busy || !cur || !cur.hasCode || !cur.signedIn || n < need() || (!ticked && !n);
+  }
+
+  function preview(id) {
+    shown = id;
+    const f = cur.files.find((x) => x.id === id);
+    pre.textContent = f ? f.text : '';
+    pre.scrollTop = 0;
+    for (const row of files.children) row.classList.toggle('on', row.dataset.id === id);
+  }
+
+  function fill(r) {
+    cur = r;
+    const crash = r.kind === 'crash';
+    el('repTitle').lastChild.textContent = crash ? 'PINK PONY CRASHED' : 'REPORT A PROBLEM';
+    el('repLead').textContent = crash
+      ? 'Pink Pony crashed. Send the report to staff?'
+      : 'Tell staff what went wrong. They will see it in the Pink Pony Discord.';
+    const when = el('repWhen');
+    when.hidden = !crash || !r.exit;
+    when.textContent = crash && r.exit ? `${r.profileName} profile: the game ${r.exit}.` : '';
+    text.placeholder = crash ? 'Anything to add? What were you doing when it crashed? (optional)'
+      : 'What happened? What were you doing when it went wrong?';
+    const m = r.meta || {};
+    const bits = [m.client && `client ${m.client}`, m.launcher && `launcher ${m.launcher}`, m.mc && `Minecraft ${m.mc}`,
+      m.java && `Java ${m.java}`, m.os].filter(Boolean);
+    el('repWhat').textContent = `Your words, your Minecraft name${r.player ? ` (${r.player})` : ''}, ${bits.join(', ')}, and the ticked files below. `
+      + 'Your access code goes with it only to check it is you.';
+    files.textContent = '';
+    if (!r.files.length) {
+      const none = document.createElement('div');
+      none.className = 'tosfine';
+      none.textContent = 'No logs or crash files were found - only your words and the versions above will be sent.';
+      files.appendChild(none);
+    }
+    for (const f of r.files) {
+      const row = document.createElement('label');
+      row.className = 'repfile';
+      row.dataset.id = f.id;
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!f.on;
+      box.addEventListener('change', () => { f.on = box.checked; update(); });
+      const label = document.createElement('span');
+      label.className = 'rlabel';
+      label.textContent = f.label + ' ';
+      const name = document.createElement('span');
+      name.className = 'rname';
+      name.textContent = f.name;
+      label.appendChild(name);
+      const sz = document.createElement('span');
+      sz.className = 'rsize';
+      sz.textContent = size(f.bytes);
+      row.append(box, label, sz);
+      // Clicking the row (not the box) shows the file; the box ticks it.
+      row.addEventListener('click', (e) => { if (e.target !== box) { e.preventDefault(); preview(f.id); } });
+      files.appendChild(row);
+    }
+    preview(r.files[0]?.id || '');
+    if (!r.signedIn) say(WORDS.not_signed_in, 'bad');
+    else if (!r.hasCode) say(WORDS.no_code, 'bad');
+    else say('');
+    update();
+  }
+
+  async function open(kind) {
+    if (busy || !gate.hidden && cur?.kind === 'problem' && kind === 'crash') return;   // never over one being written
+    const r = await window.pp.reportOpen(kind).catch(() => null);
+    if (!r) return;
+    if (kind === 'crash' && r.kind !== 'crash') return;        // already answered
+    text.value = '';
+    fill(r);
+    gate.hidden = false;
+    (r.kind === 'crash' ? send : text).focus();
+  }
+
+  function close(answered) {
+    if (busy) return;
+    if (answered !== false && cur?.kind === 'crash') window.pp.reportDismiss().catch(() => {});
+    gate.hidden = true;
+    cur = null;
+    pre.textContent = '';
+  }
+
+  send.addEventListener('click', async () => {
+    if (send.disabled || !cur) return;
+    busy = true;
+    update();
+    say('Sending…');
+    const include = cur.files.filter((f) => f.on).map((f) => f.id);
+    const r = await window.pp.reportSend(text.value, include).catch(() => ({ ok: false, reason: 'offline' }));
+    busy = false;
+    if (r.ok) {
+      say(`Sent - thank you! Staff can find it as report ${r.id}.`, 'ok');
+      send.disabled = true;
+      setTimeout(() => close(false), 2200);
+    } else {
+      say(reason(r), 'bad');
+      update();
+    }
+  });
+  el('repCancel').addEventListener('click', () => close());
+  el('reportOpen')?.addEventListener('click', () => open('problem'));
+  text.addEventListener('input', update);
+  gate.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+  // A crash: now, if it happens while the launcher is open...
+  window.pp.onCrashOffer?.(() => open('crash'));
+  // ...or one from before the launcher opened. Never over the Terms gate.
+  const tos = el('tosGate');
+  const later = () => window.pp.reportPending().then((p) => { if (p) open('crash'); }).catch(() => {});
+  setTimeout(function ask() { if (tos && !tos.hidden) setTimeout(ask, 3000); else later(); }, 1500);
+})();

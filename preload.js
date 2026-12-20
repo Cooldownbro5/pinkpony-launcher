@@ -100,5 +100,16 @@ contextBridge.exposeInMainWorld('pp', {
 
   // The game asked to come back as another account and the launcher did it.
   onAccountsChanged: (fn) => ipcRenderer.on('accounts-changed', () => fn()),
-  onProgress:   (fn) => ipcRenderer.on('progress', (_e, p) => fn(p))
+  onProgress:   (fn) => ipcRenderer.on('progress', (_e, p) => fn(p)),
+
+  /*
+   * Crash and problem reports (1.3.26). The renderer only ever gets to look,
+   * tick files off, add words and press Send: what is collected, cleaned and
+   * sent is decided in main.js, and Send sends the copy the player was shown.
+   */
+  reportPending: () => ipcRenderer.invoke('report-pending'),
+  reportOpen:    (kind) => ipcRenderer.invoke('report-open', kind === 'crash' ? 'crash' : 'problem'),
+  reportSend:    (message, include) => ipcRenderer.invoke('report-send', { message: String(message || ''), include: Array.isArray(include) ? include.map(String) : [] }),
+  reportDismiss: () => ipcRenderer.invoke('report-dismiss'),
+  onCrashOffer:  (fn) => ipcRenderer.on('crash-offer', () => fn())
 });
