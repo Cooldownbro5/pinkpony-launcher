@@ -1987,7 +1987,13 @@ ipcMain.handle('app-version', () => app.getVersion());
  */
 let openReport = null;
 // A launcher run from source can be pointed at a test server; a packaged one never.
-const REPORT_URL = (!app.isPackaged && process.env.PP_REPORT_URL) || `${SB_URL}/functions/v1/problem-report`;
+// A FUNCTION, worked out when Send is pressed (1.3.27): as a constant up here it
+// read SB_URL, which is declared further down, so a packaged 1.3.26 - where the
+// test-server half is never taken - died on start with "Cannot access 'SB_URL'
+// before initialization". npm run test:packaged now starts it the packaged way.
+function reportUrl() {
+  return (!app.isPackaged && process.env.PP_REPORT_URL) || `${SB_URL}/functions/v1/problem-report`;
+}
 
 function reportProfiles(s) {
   return (s.profiles || []).map((p) => ({ id: p.id, name: p.name, mc: p.mc, dir: profileDir(s, p) }));
@@ -2045,7 +2051,7 @@ ipcMain.handle('report-send', async (_e, req) => {
     code: s.code, player: r.player, kind: r.kind, message: String(req?.message || ''), exit: r.exit,
     meta: r.meta, files: r.files, include: Array.isArray(req?.include) ? req.include.map(String) : []
   });
-  const res = await report.send(REPORT_URL, SB_KEY, body);
+  const res = await report.send(reportUrl(), SB_KEY, body);
   if (res.ok) {
     openReport = null;
     if (r.kind === 'crash') report.answered(app.getPath('userData'));
