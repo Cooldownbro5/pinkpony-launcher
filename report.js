@@ -11,8 +11,9 @@
  *   game-output.log                what the game printed before it crashed
  *                                  (kept in memory while it runs, see main.js)
  *   latest.log                     the game's own log
- *   launcher.log                   the game log the launcher keeps ("Keep logs")
- *   updater.log                    the launcher's own log
+ *   kept-game-output.log           the game log the launcher keeps ("Keep logs"),
+ *                                  launcher.log in the game folder
+ *   updater.log                    the launcher's own update log
  *   mod-settings.json              Pink Pony's mod settings, typed text taken out
  *   launcher-settings.json         memory, window, shaders... never the code
  *
@@ -26,13 +27,15 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { redact, trim, modSettings } = require('./redact');
+const { redact, trim, lastPart, modSettings } = require('./redact');
 
 const KB = 1024;
 const LIMITS = {
   'crash-report.txt': 200 * KB, 'hs_err.log': 200 * KB, 'game-output.log': 300 * KB, 'latest.log': 300 * KB,
-  'launcher.log': 200 * KB, 'updater.log': 60 * KB, 'mod-settings.json': 60 * KB, 'launcher-settings.json': 8 * KB
+  'kept-game-output.log': 200 * KB, 'updater.log': 24 * KB, 'mod-settings.json': 60 * KB, 'launcher-settings.json': 8 * KB
 };
+/* Crash files keep their start (the error) as well as their end; logs keep only their end. */
+const KEEP_START = { 'crash-report.txt': 60, 'hs_err.log': 60 };
 const WEEK = 7 * 86400_000;
 
 function read(file) { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } }
@@ -112,7 +115,10 @@ function collect(o) {
   const files = [];
   const add = (id, name, label, text, on = true) => {
     if (text == null || !String(text).trim()) return;
-    const clean = trim(redact(String(text).replace(/\r\n/g, '\n'), ctx), LIMITS[name] || 100 * KB);
+    const max = LIMITS[name] || 100 * KB;
+    const head = KEEP_START[name] || 0;
+    const raw = String(text).replace(/\r\n/g, '\n');
+    const clean = trim(redact(head ? raw : lastPart(raw, max), ctx), max, head);
     files.push({ id, name, label, text: clean, bytes: Buffer.byteLength(clean, 'utf8'), on });
   };
 
@@ -125,8 +131,8 @@ function collect(o) {
   const latest = path.join(o.gameDir, 'logs', 'latest.log');
   if (mtime(latest) > Date.now() - WEEK) add('latest', 'latest.log', `Game log (${ago(mtime(latest))})`, read(latest));
   const kept = path.join(o.gameDir, 'launcher.log');
-  if (mtime(kept) > Date.now() - WEEK) add('kept', 'launcher.log', 'Game log kept by the launcher', read(kept));
-  if (o.userData) add('updater', 'updater.log', 'Launcher log', read(path.join(o.userData, 'updater.log')));
+  if (mtime(kept) > Date.now() - WEEK) add('kept', 'kept-game-output.log', 'Game output kept by the launcher (Keep logs)', read(kept));
+  if (o.userData) add('updater', 'updater.log', 'Launcher update log', read(path.join(o.userData, 'updater.log')));
   const mods = read(path.join(o.gameDir, 'config', 'pinkpony-modules.json'));
   if (mods) add('mods', 'mod-settings.json', 'Mod settings (on/off and numbers only)', modSettings(mods));
   const s = o.settings || {};

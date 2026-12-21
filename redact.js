@@ -72,24 +72,40 @@ function redact(text, ctx = {}) {
 }
 
 /**
- * Keeps the start (what started, versions) and as much of the end (where it
- * broke) as fits, with a line saying how much was cut in between.
+ * Cuts a file down to maxBytes. A log keeps its END - the newest lines, where
+ * whatever went wrong is - with one line at the top saying how many older
+ * lines were cut (1.3.29: it used to keep the first 60 lines too, and a long
+ * updater.log then opened on months-old lines). Crash reports pass head > 0:
+ * their start is the error itself, so it is kept and the end fills the rest.
  */
-function trim(text, maxBytes, head = 60) {
+function trim(text, maxBytes, head = 0) {
   const s = String(text ?? '');
   if (Buffer.byteLength(s, 'utf8') <= maxBytes) return s;
   const lines = s.split('\n');
   const top = lines.slice(0, head);
-  let used = Buffer.byteLength(top.join('\n'), 'utf8') + 64;
+  let used = (top.length ? Buffer.byteLength(top.join('\n'), 'utf8') : 0) + 64;
   const tail = [];
-  for (let i = lines.length - 1; i >= head; i--) {
+  for (let i = lines.length - 1; i >= top.length; i--) {
     const b = Buffer.byteLength(lines[i], 'utf8') + 1;
     if (used + b > maxBytes) break;
     used += b;
     tail.unshift(lines[i]);
   }
   const cut = lines.length - top.length - tail.length;
+  if (!top.length) return [`[... ${cut} older lines cut - the newest lines are below ...]`, ...tail].join('\n');
   return [...top, `[... ${cut} lines cut ...]`, ...tail].join('\n');
+}
+
+/**
+ * The last part of a very big log, cut at a line start, before it is cleaned:
+ * cleaning 20 MB of chat to keep 200 KB of it was most of the wait. The
+ * first, partial line is dropped so half a secret is never left behind.
+ */
+function lastPart(text, maxBytes) {
+  const s = String(text ?? '');
+  if (s.length <= maxBytes * 2) return s;
+  const from = s.indexOf('\n', s.length - maxBytes * 2);
+  return from < 0 ? s.slice(-maxBytes * 2) : s.slice(from + 1);
 }
 
 /** Pink Pony's mod settings with anything typed taken out: only on/off, numbers and keys stay. */
@@ -107,4 +123,4 @@ function modSettings(json) {
   return JSON.stringify({ format: j?.format ?? 0, modules: out }, null, 1);
 }
 
-module.exports = { redact, trim, modSettings };
+module.exports = { redact, trim, lastPart, modSettings };
