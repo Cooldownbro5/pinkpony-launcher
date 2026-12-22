@@ -3010,10 +3010,17 @@ async function ensureClient(modsDir, mcVersion, code, beta = false) {
 
   // Any older Pink Pony jar has to go. Two copies in mods/ is a duplicate mod
   // id, which Fabric refuses to load at all - and it looks like our bug.
+  // Only Pink Pony itself, though (1.3.30): other mods can have "pinkpony" in
+  // their file name too, and 1.3.29 deleted a player's own mod that way. A jar
+  // goes only when its mod id can be read and is "pinkpony" - every Pink Pony
+  // build has one. One that can't be read is somebody else's, and stays.
   for (const f of fs.readdirSync(modsDir)) {
-    if (/^pinkpony.*\.jar$/i.test(f) && f !== res.file) {
-      try { fs.unlinkSync(path.join(modsDir, f)); } catch { /* leave it */ }
-    }
+    if (!/^pinkpony.*\.jar$/i.test(f) || f === res.file) continue;
+    const full = path.join(modsDir, f);
+    let id = '';
+    try { id = modIdOf(full); } catch { /* unreadable: not provably ours */ }
+    if (id !== 'pinkpony') continue;
+    try { fs.unlinkSync(full); } catch { /* leave it */ }
   }
 
   const tagged = res.client_version + (res.channel === 'beta' ? ' (beta)' : '');
