@@ -125,6 +125,35 @@ ok(cand.includes('C:\\PF\\Zulu\\zulu-8\\bin\\javaw.exe'), 'candidates: Zulu 8');
 ok(!cand.some((p) => /jdk-21|jdk-17|zulu-21/.test(p)), 'candidates: newer JDKs left out');
 ok(cand.includes('C:\\jh\\bin\\javaw.exe'), 'candidates: JAVA_HOME');
 
+
+// 1.3.31: a Java 8 whose certificates are older than Mojang's session server can't log in
+// ("authentication servers are down for maintenance", no skins). The reported case: the
+// Microsoft Store launcher's old jre-legacy (1.8.0_51, old list) was picked.
+const STORE = 'C:/Users/x/AppData/Local/Packages/Microsoft.4297127D64EC6_8wekyb3d8bbwe/LocalCache/Local/runtime/jre-legacy/windows-x64/jre-legacy/bin/javaw.exe';
+const OURS = 'C:/pp/runtime/jre-legacy/bin/javaw.exe';
+let noted = [];
+c = pc({ path: 0, files: [{ p: STORE, v: 8 }, { p: OURS, v: 8 }] });
+r = J.pickInstalled({ need: N8, ...c, runtimeExe: null, candidates: [STORE], trusted: (x) => x !== STORE, untrusted: (x) => noted.push(x) });
+ok(r === null, 'old Store jre-legacy is not used: our own is downloaded instead');
+ok(noted.includes(STORE), 'passing over the old Java is noted');
+r = J.pickInstalled({ need: N8, ...c, runtimeExe: OURS, candidates: [STORE], trusted: (x) => x !== STORE });
+ok(r && r.path === OURS, 'our own up-to-date jre-legacy wins over the old Store one');
+r = J.pickInstalled({ need: N8, ...c, runtimeExe: OURS, candidates: [], trusted: (x) => x !== OURS });
+ok(r === null, 'our own copy with the old list is fetched again');
+c = pc({ path: 8 });
+ok(J.pickInstalled({ need: N8, ...c, candidates: [], trusted: (x) => x !== 'java' }) === null, 'an old Java 8 on the PATH is not used');
+c = pc({ path: 0, settings: { 'C:/old8/bin/javaw.exe': 8 } });
+ok(J.pickInstalled({ need: N8, customPath: 'C:/old8/bin/javaw.exe', ...c, candidates: [], trusted: () => false }) === null, 'an old Java 8 set in Settings is not used');
+ok(J.pickInstalled({ need: N8, customPath: 'C:/old8/bin/javaw.exe', ...c, candidates: [] }).path === 'C:/old8/bin/javaw.exe', 'without the check nothing changes');
+// trustsMojang on real certificate lists
+ok(J.trustsMojang(null), 'no list found: not guessed away');
+ok(!J.trustsMojang(Buffer.from('cacerts with DigiCert Global Root CA only')), 'a list without the root is too old');
+const real = process.env.PP_CACERTS_DIR;
+if (real) {
+  ok(J.trustsMojang(fs.readFileSync(path.join(real, 'new-cacerts'))), "Mojang's current jre-legacy list (8u51-cacert462b08) can log in");
+  ok(!J.trustsMojang(fs.readFileSync(path.join(real, 'old-like-cacerts'))), 'the same list without DigiCert Global Root G2 cannot');
+}
+
 // The message a player sees instead of a crash.
 const msg = J.missingMessage('1.8.9', N8, 'no internet');
 ok(/needs Java 8 and/.test(msg) && /Settings > Java/.test(msg) && /no internet/.test(msg), 'missing-Java message is plain');

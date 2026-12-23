@@ -1429,8 +1429,18 @@ function serversOut(settings, profile, before) {
  * <profile>/before-shared-<time>/ - nothing is ever just overwritten. The
  * shared copy itself starts from the version played most recently.
  *
- * Fabric versions only: 1.8.9 keeps its own, simpler settings file for now.
+ * 1.8.9 has its own shared copy, in <Pink Pony folder>/shared-189/ (1.3.31):
+ * its settings file is laid out differently and its module ids are its own.
  * Off with Settings > "Same settings on every version".
+ *
+ * EVERY ACCOUNT TOO (1.3.31). Settings were never kept per account name, but
+ * they looked it: a second game at once - often an alt - runs in a folder of
+ * its own (profiles/<id>-2, see MORE THAN ONE GAME AT ONCE), which got one
+ * copy of the settings when it was made and nothing after. Now those folders
+ * use the shared copy as well, so every account, in every game, has the same
+ * settings. When a game starts while others are running, what those have
+ * changed so far goes into the shared copy first. What a folder had before it
+ * joined is copied aside to <its folder>/before-shared-<time>/.
  */
 const SHARED_DIR = 'shared';
 const SHARED_MODULES = 'modules.json';
@@ -1498,53 +1508,87 @@ function sameTime(a, b) {
   try { const t = new Date(mtime(b)); fs.utimesSync(a, t, t); } catch { /* only an optimisation */ }
 }
 
-/* The first time: the shared copy starts from the most recently played Fabric version. */
-function seedShared(settings) {
-  const sd = sharedDir(settings);
-  for (const name of [SHARED_MODULES, ...SHARED_WHOLE]) {
-    const dest = path.join(sd, name);
+/*
+ * Where a game's shared settings live, and which of its files are shared:
+ * [name in the shared folder, path in the game folder]. Null when it doesn't share.
+ */
+function settingsStore(settings, profile) {
+  if (settings.sharedSettings === false || !profile) return null;
+  if (isForgeLine(String(profile.mc || ''))) {
+    const c = (...p) => path.join('config', ...p);
+    return {
+      dir: path.join(settings.gameDir || defaultGameDir(), 'shared-189'),
+      modules: ['pinkpony-modules.json', c('pinkpony-modules.json')],
+      whole: [['pinkpony-macros.json', c('pinkpony-macros.json')], ['waypoints.json', c('pinkpony', 'waypoints.json')],
+              ['pinkpony-groups.txt', c('pinkpony-groups.txt')], ['pinkpony-notes.properties', c('pinkpony-notes.properties')],
+              ['options.txt', 'options.txt']],          // one Minecraft version, so its video settings and keybinds can go too
+    };
+  }
+  return {
+    dir: sharedDir(settings),
+    modules: [SHARED_MODULES, path.join(CARRIED_DIR, SHARED_MODULES)],
+    whole: SHARED_WHOLE.map((n) => [n, path.join(CARRIED_DIR, n)]),
+  };
+}
+
+function readBytes(file) { try { return fs.readFileSync(file); } catch { return null; } }
+
+/*
+ * The first time: the shared copy starts from the most recently played of
+ * the profiles that use it - their own folders, never an extra game's, which
+ * only ever started as a copy of those.
+ */
+function seedShared(settings, st) {
+  for (const [name, rel] of [st.modules, ...st.whole]) {
+    const dest = path.join(st.dir, name);
     if (fs.existsSync(dest)) continue;
     let best = '', bestAt = 0;
     for (const p of settings.profiles) {
-      if (!sharesSettings(settings, p)) continue;
-      const f = path.join(profileDir(settings, p), CARRIED_DIR, name);
+      const other = settingsStore(settings, p);
+      if (!other || other.dir !== st.dir) continue;
+      const f = path.join(profileDir(settings, p), rel);
       const t = mtime(f);
       if (t > bestAt) { best = f; bestAt = t; }
     }
     if (best) {
-      fs.mkdirSync(sd, { recursive: true });
+      fs.mkdirSync(st.dir, { recursive: true });
       fs.copyFileSync(best, dest);
       sameTime(dest, best);
     }
   }
 }
 
-/* Before a game starts. Returns what the game started with, for sharedOut. */
-function sharedIn(settings, profile) {
-  const snap = { on: false, modules: null, at: {} };
-  if (!sharesSettings(settings, profile)) return snap;
+/* The games running now, by folder, with what each started with: to share their changes when another starts. */
+const liveSettings = new Map();
+
+/* Before a game starts in gameDir. Returns what the game started with, for sharedOut. */
+function sharedIn(settings, profile, gameDir) {
+  const snap = { on: false, modules: null, whole: {}, dir: gameDir };
+  const st = settingsStore(settings, profile);
+  if (!st) return snap;
+  snap.st = st;
   try {
-    const dir = profileDir(settings, profile);
-    const cfg = path.join(dir, CARRIED_DIR);
-    const sd = sharedDir(settings);
-    fs.mkdirSync(cfg, { recursive: true });
-    seedShared(settings);
-    const joining = !fs.existsSync(path.join(dir, SHARED_MARK));
+    // Another account already playing: what it changed so far goes in first.
+    for (const [dir, other] of liveSettings) if (dir !== gameDir && other.st?.dir === st.dir) sharedOut(other, true);
+    const sd = st.dir;
+    fs.mkdirSync(sd, { recursive: true });
+    seedShared(settings, st);
+    const joining = !fs.existsSync(path.join(gameDir, SHARED_MARK));
 
     if (joining) {
       // Its own settings, copied aside before the shared ones go in.
       const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-      const aside = path.join(dir, `before-shared-${stamp}`, CARRIED_DIR);
-      for (const name of [SHARED_MODULES, ...SHARED_WHOLE]) {
-        const f = path.join(cfg, name), s = path.join(sd, name);
+      const aside = path.join(gameDir, `before-shared-${stamp}`);
+      for (const [name, rel] of [st.modules, ...st.whole]) {
+        const f = path.join(gameDir, rel), s = path.join(sd, name);
         if (!fs.existsSync(f) || !fs.existsSync(s)) continue;
         if (fs.readFileSync(f).equals(fs.readFileSync(s))) continue;
-        fs.mkdirSync(aside, { recursive: true });
-        fs.copyFileSync(f, path.join(aside, name));
+        fs.mkdirSync(path.dirname(path.join(aside, rel)), { recursive: true });
+        fs.copyFileSync(f, path.join(aside, rel));
       }
     }
 
-    const sharedF = path.join(sd, SHARED_MODULES), mineF = path.join(cfg, SHARED_MODULES);
+    const sharedF = path.join(sd, st.modules[0]), mineF = path.join(gameDir, st.modules[1]);
     let shared = readJsonFile(sharedF);
     const mine = readJsonFile(mineF);
     // Changed outside a game since the last time (the launcher's Mods page,
@@ -1559,20 +1603,24 @@ function sharedIn(settings, profile) {
     }
     snap.modules = readJsonFile(mineF);
 
-    for (const name of SHARED_WHOLE) {
-      const s = path.join(sd, name), m = path.join(cfg, name);
+    for (const [name, rel] of st.whole) {
+      const s = path.join(sd, name), m = path.join(gameDir, rel);
       if (fs.existsSync(s) && (joining || mtime(s) > mtime(m))) {
+        fs.mkdirSync(path.dirname(m), { recursive: true });
         fs.copyFileSync(s, m);
         sameTime(m, s);
       }
-      snap.at[name] = mtime(m);
+      snap.whole[name] = readBytes(m);
     }
     if (joining) {
-      fs.writeFileSync(path.join(dir, SHARED_MARK), 'Uses the shared Pink Pony settings in ../../shared\n');
+      fs.writeFileSync(path.join(gameDir, SHARED_MARK), `Uses the shared Pink Pony settings in ${sd}\n`);
       addEvent('profile', `${profile.name} now uses your shared settings`,
-               'Your HUD, mod settings, keybinds, macros and waypoints are the same on every version');
+               path.basename(st.dir) === 'shared-189'
+                 ? 'Your 1.8.9 HUD, mod settings, keybinds, macros and waypoints are the same on every account'
+                 : 'Your HUD, mod settings, keybinds, macros and waypoints are the same on every version and every account');
     }
     snap.on = true;
+    liveSettings.set(gameDir, snap);
   } catch (e) {
     // The game starts with whatever this folder had. Never a failed launch.
     console.warn('shared settings in:', e?.message || e);
@@ -1580,14 +1628,18 @@ function sharedIn(settings, profile) {
   return snap;
 }
 
-/* When the game closes: what it changed goes back into the shared copy. */
-function sharedOut(settings, profile, snap) {
+/*
+ * When the game closes: what it changed goes back into the shared copy.
+ * still: it is still running (another game is starting) - what went out now
+ * becomes what it "started with", so it isn't sent again over newer changes.
+ */
+function sharedOut(snap, still) {
   if (!snap?.on) return;
+  if (!still) liveSettings.delete(snap.dir);
   try {
-    const cfg = path.join(profileDir(settings, profile), CARRIED_DIR);
-    const sd = sharedDir(settings);
-    const sharedF = path.join(sd, SHARED_MODULES);
-    const mine = readJsonFile(path.join(cfg, SHARED_MODULES));
+    const st = snap.st, sd = st.dir;
+    const sharedF = path.join(sd, st.modules[0]);
+    const mine = readJsonFile(path.join(snap.dir, st.modules[1]));
     if (moduleRows(mine)) {
       const shared = readJsonFile(sharedF);
       if (!moduleRows(shared) || !moduleRows(snap.modules)) {
@@ -1597,13 +1649,14 @@ function sharedOut(settings, profile, snap) {
         const changed = new Set(moduleRows(mine).filter((m) => !sameModule(before.get(m.id), m)).map((m) => m.id));
         if (changed.size) writeJsonAtomic(sharedF, mergeDoc(shared, mine, changed));
       }
+      if (still) snap.modules = mine;
     }
-    for (const name of SHARED_WHOLE) {
-      const m = path.join(cfg, name);
-      const t = mtime(m);
-      if (t && t !== snap.at[name]) {
+    for (const [name, rel] of st.whole) {
+      const now = readBytes(path.join(snap.dir, rel)), was = snap.whole[name];
+      if (now && !(was && now.equals(was))) {
         fs.mkdirSync(sd, { recursive: true });
-        fs.copyFileSync(m, path.join(sd, name));
+        fs.writeFileSync(path.join(sd, name), now);
+        if (still) snap.whole[name] = now;
       }
     }
   } catch (e) {
@@ -3111,6 +3164,25 @@ function javaMajor(javaPath) {
   } catch { return 0; }
 }
 
+/* That Java's list of trusted certificates, or null if it can't be found. */
+function javaCacerts(javaPath) {
+  try {
+    let home;
+    if (javaPath && javaPath !== 'java') home = path.dirname(path.dirname(javaPath));   // <home>/bin/javaw.exe
+    else {
+      const r = require('child_process').spawnSync('java', ['-XshowSettings:properties', '-version'],
+        { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+      const m = `${r.stderr || ''}${r.stdout || ''}`.match(/java\.home = (.+)/);
+      if (!m) return null;
+      home = m[1].trim();
+    }
+    for (const f of [path.join(home, 'lib', 'security', 'cacerts'), path.join(home, 'jre', 'lib', 'security', 'cacerts')]) {
+      if (fs.existsSync(f)) return fs.readFileSync(f);
+    }
+  } catch { /* unknown */ }
+  return null;
+}
+
 async function versionJavaNeed(mcVersion) {
   const manifest = await fetch(MOJANG_VERSIONS).then((r) => r.json());
   const entry = (manifest?.versions || []).find((v) => v.id === mcVersion);
@@ -3251,7 +3323,10 @@ async function ensureJava(root, mcVersion, customPath) {
       listDir: (d) => { try { return fs.readdirSync(d); } catch { return []; } }
     }) : [],
     skipped: (have) => addEvent('java', `Skipped the Java set in Settings for ${mcVersion}`,
-      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major <= 8 ? 'exactly ' : ''}${need.major}`)
+      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major <= 8 ? 'exactly ' : ''}${need.major}`),
+    trusted: (p) => javaRules.trustsMojang(javaCacerts(p)),
+    untrusted: (p) => addEvent('java', `Skipped an old Java for ${mcVersion}`,
+      `${p === 'java' ? 'the Java on the PATH' : p} can't log in to Minecraft servers (its certificates are too old)`)
   });
   if (found) return found;
   if (offline) throw new Error(javaRules.missingMessage(mcVersion, need, 'Mojang could not be reached to download it'));
@@ -3619,7 +3694,7 @@ async function launchOne(opts, held) {
     await Promise.race([cloudSync(gameDir, settings.code), new Promise((r) => setTimeout(r, 25000))]);
   }
   const serversAt = extra ? 0 : serversIn(settings, profile);
-  const sharedAt = extra ? null : sharedIn(settings, profile);
+  const sharedAt = sharedIn(settings, profile, gameDir);      // every game, extra ones too (1.3.31)
   seedCode(gameDir, settings.code);
   takeSwitchRequest(gameDir);            // a leftover from a crash must not fire later
   writeAccountsFile(gameDir);
@@ -3676,7 +3751,7 @@ async function launchOne(opts, held) {
     games.delete(gameDir);
     refreshRunning();
     if (!extra) serversOut(settings, profile, serversAt);
-    if (!extra) sharedOut(settings, profile, sharedAt);
+    sharedOut(sharedAt);
     // What changed in game goes up now (1.3.1). Not awaited: closing the game
     // must not wait on the network.
     if (readSettings().cloudSync && !extra) cloudSync(gameDir, settings.code).catch(() => {});

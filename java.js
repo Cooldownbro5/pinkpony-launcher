@@ -77,24 +77,49 @@ function java8Candidates({ env = process.env, listDir = () => [], platform = pro
 }
 
 /*
+ * CAN THIS JAVA LOG IN? (1.3.31)
+ *
+ * Mojang's session server (joining servers, skins) now sends a certificate
+ * chain that ends at "DigiCert Global Root G2". A Java 8 whose list of trusted
+ * roots is older than that cannot open the connection at all, and Minecraft
+ * 1.8.9 shows that as "Failed to login: The authentication servers are
+ * currently down for maintenance", on every server, with no skins. Mojang's
+ * own jre-legacy is still 8u51; they fixed it by shipping it with a newer list
+ * (8u51-cacert462b08, October 2025). A copy the official launcher downloaded
+ * before that - the Microsoft Store one too - still has the old list, and it
+ * says "1.8.0_51" just the same. So a Java is only used if its list has that
+ * root: the cacerts file keeps each certificate as-is, and the root's name is
+ * in it as plain text.
+ */
+const MOJANG_ROOT = 'DigiCert Global Root G2';
+function trustsMojang(cacertsBytes) {
+  if (!cacertsBytes) return true;            // no list found where expected: don't guess it away
+  return Buffer.from(cacertsBytes).includes(MOJANG_ROOT, 0, 'latin1');
+}
+
+/*
  * The Java to use, if one already on this computer fits. In order: the one
  * set in Settings, the one on the PATH, our own downloaded runtime, then (for
  * Java 8 only) the usual install places. Returns { path, major, from } or
  * null when a download is needed. `skipped` gets a note for a Settings Java
  * that was passed over.
  */
-function pickInstalled({ need, customPath, majorOf, runtimeExe, exists, candidates = [], skipped = () => {} }) {
+function pickInstalled({ need, customPath, majorOf, runtimeExe, exists, candidates = [], skipped = () => {},
+  trusted = () => true, untrusted = () => {} }) {
+  // A Java that fits but can't reach Mojang's session server is passed over too (see trustsMojang).
+  const ok = (p) => { if (trusted(p)) return true; untrusted(p); return false; };
   if (customPath) {
     const have = majorOf(customPath);
-    if (fits(have, need.major)) return { path: customPath, major: have, from: 'settings' };
-    skipped(have);
+    if (fits(have, need.major)) { if (ok(customPath)) return { path: customPath, major: have, from: 'settings' }; }
+    else skipped(have);
   }
   const system = majorOf('java');
-  if (fits(system, need.major)) return { path: undefined, major: system, from: 'path' };
-  if (runtimeExe && exists(runtimeExe)) return { path: runtimeExe, major: need.major, from: 'runtime' };
+  if (fits(system, need.major) && ok('java')) return { path: undefined, major: system, from: 'path' };
+  // Our own copy from before Mojang's newer list: null, so it is fetched again (only changed files).
+  if (runtimeExe && exists(runtimeExe) && ok(runtimeExe)) return { path: runtimeExe, major: need.major, from: 'runtime' };
   if (need.major <= 8) {
     for (const c of candidates) {
-      if (exists(c) && majorOf(c) === 8) return { path: c, major: 8, from: 'installed' };
+      if (exists(c) && majorOf(c) === 8 && ok(c)) return { path: c, major: 8, from: 'installed' };
     }
   }
   return null;
@@ -108,4 +133,4 @@ function missingMessage(mcVersion, need, why) {
     + `${exact} (64-bit) and choose its javaw.exe in Settings > Java.`;
 }
 
-module.exports = { fits, offlineNeed, java8Candidates, pickInstalled, missingMessage };
+module.exports = { fits, offlineNeed, java8Candidates, pickInstalled, missingMessage, trustsMojang, MOJANG_ROOT };
