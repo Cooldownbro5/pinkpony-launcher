@@ -43,10 +43,25 @@ document.querySelectorAll('[data-tiktok]').forEach((a) => {
 document.querySelectorAll('.ico').forEach((b) => {
   // Friends and the bell get real handlers of their own further down; this
   // only catches anything left over.
-  if (b.id === 'bell' || b.id === 'friendsBtn') return;
+  if (b.id === 'bell' || b.id === 'friendsBtn' || b.id === 'sideBtn') return;
   const what = (b.getAttribute('title') || '').toLowerCase();
   b.onclick = () => showPage(what === 'settings' ? 'settings' : 'home');
 });
+
+/* The side bar on Home can be hidden (1.3.32), and stays that way next time.
+   Anything that sends you to your friends brings it back. */
+function showSide(on) {
+  document.body.classList.toggle('noside', !on);
+  const b = $('sideBtn');
+  if (b) { b.title = on ? 'Hide the side bar' : 'Show the side bar'; b.setAttribute('aria-pressed', String(on)); }
+  try { localStorage.setItem('pp-side', on ? '1' : '0'); } catch { /* only for next time */ }
+}
+{
+  let hidden = false;
+  try { hidden = localStorage.getItem('pp-side') === '0'; } catch { /* shown */ }
+  showSide(!hidden);
+  $('sideBtn').onclick = () => showSide(document.body.classList.contains('noside'));
+}
 
 /* ---------------- pages ---------------- */
 function showPage(name) {
@@ -135,7 +150,7 @@ function paintCopyFrom() {
 function paintProfile() {
   // Profiles are named after their version, so "26.3  26.3" said nothing
   // twice. The second line says what the box does instead.
-  $('profName').textContent = profile.name && profile.name !== profile.mc ? profile.name : 'Change version';
+  $('profName').textContent = profile.name && profile.name !== profile.mc ? profile.name + ' profile' : 'Your version';
   // The mods list shows the ACTIVE profile's folder, so the heading says which
   // one that is. Without it "Mods" on a profiles page reads as "all mods".
   ['modsFor', 'dropFor'].forEach((id) => { const el = $(id); if (el) el.textContent = profile.name || profile.mc; });
@@ -587,7 +602,7 @@ async function startGame(server) {
 
 /* main.js reports download and launch progress through here */
 window.pp?.onProgress(({ percent, text, done, failed }) => {
-  setProgress(percent, text);
+  setProgress(percent, text, failed);
   // LAUNCH is what installs a new client jar, so the moment the game is up
   // (and again when it closes) the jar on disk is a different one. The
   // installed version used to be read once, at boot, so the bell kept saying
@@ -1087,7 +1102,7 @@ async function loadTier() {
   loadCloud();
   if (onBeta() !== wasBeta) { loadUpdate(); drawVersions(); }
 
-  head.textContent = 'PREMIUM';
+  head.textContent = 'Premium';
   /* Somebody who already has Premium doesn't need the advert (1.3.14): the
      card goes, and "PREMIUM member" under their name says they have it. It
      only comes back in the last week of a monthly Premium, as a reminder with
@@ -1099,10 +1114,10 @@ async function loadTier() {
   if (premium) {
     body.textContent = daysLeft <= 0 ? 'Your Premium has ended.'
                      : 'Ends ' + until(ends) + ' - ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left.';
-    button.textContent = 'ADD A MONTH';
+    button.textContent = 'Add a month';
   } else {
     body.textContent = '$5.99 a month. Buy it on our website.';
-    button.textContent = 'GET PREMIUM';
+    button.textContent = 'Get Premium';
   }
 
   button.onclick = () => window.pp?.open?.('https://pinkponyclient.com/store.html#premium');
@@ -1157,7 +1172,7 @@ function loadServers() {
   if (!SERVERS.length) {
     const none = document.createElement('div');
     none.className = 'addsrv';
-    none.textContent = serversLoaded ? 'NO FEATURED SERVERS YET' : 'LOADING…';
+    none.textContent = serversLoaded ? 'No featured servers yet' : 'Loading…';
     box.appendChild(none);
     return;
   }
@@ -1261,7 +1276,7 @@ async function loadEvent() {
   const head = document.querySelector('#featPanel .phead h2');
   const fa = $('featArt'), nameEl = document.querySelector('.featname'), subEl = document.querySelector('.featsub');
   const live = Date.parse(ev.starts) <= Date.now();
-  if (head) head.textContent = live ? 'FREE RIGHT NOW' : 'FREE EVENT COMING';
+  if (head) head.textContent = live ? 'Free right now' : 'Free event coming';
   fa.textContent = '';
   fa.style.backgroundImage = '';
   fa.classList.toggle('capeart', ev.kind === 'cape');
@@ -1286,7 +1301,7 @@ async function loadEvent() {
 async function loadFeatured() {
   if (await loadEvent().catch(() => false)) return;
   const head = document.querySelector('#featPanel .phead h2');
-  if (head) head.textContent = 'FEATURED COSMETIC';
+  if (head) head.textContent = 'Featured cosmetic';
   $('featArt')?.classList.remove('tagfeat');
   const rows = await rest('/rest/v1/cosmetic_catalog'
     + '?select=label,value,kind,price,available_until&listed=eq.true&kind=neq.tag&order=sort.asc&limit=1');
@@ -1374,17 +1389,17 @@ async function loadFriends() {
   friendsState = res;
   paintStatus(res.privacy);
   const online = res.friends.filter((f) => f.online).length;
-  if (res.friends.length) $('friendCount').textContent = online + ' ONLINE';
+  if (res.friends.length) $('friendCount').textContent = online + ' online';
 
   // Requests come first. A pending request sitting under a long friends list
   // is a request nobody ever answers.
   if (res.incoming.length) {
-    box.appendChild(fsection('WANTS TO BE FRIENDS'));
+    box.appendChild(fsection('Wants to be friends'));
     res.incoming.forEach((name) => box.appendChild(requestRow(name, true)));
   }
 
   if (res.friends.length) {
-    if (res.incoming.length) box.appendChild(fsection('FRIENDS'));
+    if (res.incoming.length) box.appendChild(fsection('Friends'));
     res.friends
       .slice()
       .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name))
@@ -1395,7 +1410,7 @@ async function loadFriends() {
   }
 
   if (res.outgoing.length) {
-    box.appendChild(fsection('SENT'));
+    box.appendChild(fsection('Sent'));
     res.outgoing.forEach((name) => box.appendChild(requestRow(name, false)));
   }
 
@@ -1666,6 +1681,7 @@ function paintSettings() {
   swap($('sharedSettings'), settings.sharedSettings !== false);
   $('reopenRow')?.classList.toggle('muted', !settings.closeOnLaunch);
   swap($('keepLogs'), settings.keepLogs);
+  paintLook();
   paintBeta();
   paintCloud();
 }
@@ -1778,6 +1794,33 @@ function paintSettingsAccounts() {
   box.appendChild(add);
 }
 
+/* Settings > Look (1.3.32). The color itself lives in look.js: it sets the CSS
+   colors, and the picture and players on the home page follow it. */
+const Look = window.PPLook;
+function paintLook() {
+  if (!Look) return;
+  if (settings?.accent && settings.accent !== Look.asked()) Look.pick(settings.accent);
+  document.body.classList.toggle('stillart', settings?.movingArt === false);
+  swap($('movingArt'), settings?.movingArt !== false);
+  const now = Look.asked();
+  document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === now)));
+  $('accentHex').textContent = now.toUpperCase();
+  $('accentAny').value = now;
+}
+function wireLook() {
+  if (!Look) return;
+  $('swatches').innerHTML = Look.READY.map(([n, c]) =>
+    `<button data-c="${c}" aria-pressed="false"><i style="background:${c}"></i>${n}</button>`).join('');
+  $('swatches').onclick = (e) => {
+    const b = e.target.closest('[data-c]');
+    if (b) { Look.pick(b.dataset.c); save({ accent: b.dataset.c }); }
+  };
+  // Follows the picker while it is dragged; written once it is let go.
+  $('accentAny').oninput = () => { Look.pick($('accentAny').value); $('accentHex').textContent = Look.asked().toUpperCase(); };
+  $('accentAny').onchange = () => save({ accent: $('accentAny').value });
+  $('movingArt').onclick = () => save({ movingArt: settings.movingArt === false });
+}
+
 function swap(btn, on) { if (btn) btn.setAttribute('aria-pressed', String(!!on)); }
 
 async function save(patch, message) {
@@ -1791,6 +1834,7 @@ async function save(patch, message) {
 }
 
 function wireSettings() {
+  wireLook();
   const mem = $('memRange');
   if (!mem) return;
 
@@ -2715,7 +2759,7 @@ function paintHomeCosmetic() {
     }
     setArt(null);
     if (equipBtn) {
-      equipBtn.textContent = ownedCount ? 'CHOOSE' : 'BROWSE';
+      equipBtn.textContent = ownedCount ? 'Choose' : 'Browse';
       equipBtn.disabled = false;
       equipBtn.onclick = () => showPage('cosmetics');
     }
@@ -2727,7 +2771,7 @@ function paintHomeCosmetic() {
   setArt(on);
 
   if (equipBtn) {
-    equipBtn.textContent = 'REMOVE';
+    equipBtn.textContent = 'Remove';
     equipBtn.disabled = false;
     equipBtn.onclick = () => equip(on, '');
   }
@@ -2797,6 +2841,10 @@ function drawNotifications() {
   if (!list || !bell) return;
 
   const items = notifications();
+  // Under the big version number on the home page.
+  const vs = $('verState');
+  if (vs) vs.textContent = !updateInfo.latest || !updateInfo.installed ? ''
+    : updateInfo.latest === updateInfo.installed ? 'Up to date' : 'Updates when you launch';
   bell.classList.toggle('dot', items.length > 0);
   bell.title = items.length ? `${items.length} notification${items.length === 1 ? '' : 's'}`
                             : 'Notifications';
@@ -2821,6 +2869,7 @@ function drawNotifications() {
    Without this, "open friends to accept" moves you to a page where nothing
    visibly changed and you have to hunt for the thing you were sent to. */
 function flashFriends() {
+  showSide(true);
   const box = $('friends');
   if (!box) return;
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2873,7 +2922,7 @@ function wireStrays() {
   // what it can actually do.
   const fullHistory = document.querySelector('.panel .outline.wide');
   if (fullHistory) {
-    fullHistory.innerHTML = 'REFRESH';
+    fullHistory.innerHTML = 'Refresh';
     fullHistory.onclick = () => loadActivity();
   }
 

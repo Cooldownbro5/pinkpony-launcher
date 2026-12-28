@@ -44,7 +44,7 @@ function createWindow() {
     height: 920,
     minWidth: 1400,
     minHeight: 760,
-    backgroundColor: '#08070C',
+    backgroundColor: '#0F0D10',
     // Our own title bar, so the window matches the rest of the app rather
     // than wearing Windows' one.
     frame: false,
@@ -418,6 +418,9 @@ const DEFAULTS = {
   // every saved settings file already holds for multiInstance does not keep
   // it off.
   multiGames: true,
+  // Settings > Look (1.3.32): the launcher's color, and the moving players on Home.
+  accent: '#ff4fb0',
+  movingArt: true,
   // One set of Pink Pony settings for every version (1.3.9) - see sharedIn.
   sharedSettings: true
 };
@@ -512,6 +515,8 @@ ipcMain.handle('settings-write', async (_e, patch) => {
   next.multiGames = next.multiGames !== false;
   delete next.multiInstance;
   next.sharedSettings = next.sharedSettings !== false;
+  next.movingArt = next.movingArt !== false;
+  next.accent = /^#[0-9a-f]{6}$/i.test(String(next.accent)) ? String(next.accent).toLowerCase() : DEFAULTS.accent;
   // A window size is both or neither, and inside what a screen can be. These
   // end up as --width/--height on the game's command line.
   const w = Math.round(Number(next.windowWidth) || 0), h = Math.round(Number(next.windowHeight) || 0);

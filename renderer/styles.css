@@ -6,6 +6,7 @@
   --line:#221C2E; --line2:#312942;
   --pink:#FF3FA8; --pinkhi:#FF7BC8; --deep:#C4197E;
   --bone:#F4F1F7; --ash:#9C95AA; --dim:#6C6579;
+  --on:#24040F; --art:#141019;
   --good:#3ED47F; --gold:#FFC83D;
   --d:'Space Grotesk',system-ui,sans-serif;
   --m:'JetBrains Mono',ui-monospace,monospace;
@@ -84,7 +85,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
   background:radial-gradient(120% 100% at 20% 0%,color-mix(in srgb,var(--pink) 12.2%,transparent),transparent 70%),var(--panel2)}
 .plushead{display:flex;align-items:center;gap:9px;margin-bottom:9px}
 .gem{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
-  background:linear-gradient(160deg,#FF6BBE,var(--deep));color:#2A0418}
+  background:linear-gradient(160deg,var(--pinkhi),var(--deep));color:var(--on)}
 .gem svg{width:15px;height:15px}
 .plushead b{font-size:14px;letter-spacing:1.5px}
 .plus p{margin:0 0 13px;font-size:12px;color:var(--ash);line-height:1.45}
@@ -93,7 +94,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .perks li::before{content:"";position:absolute;left:2px;top:4px;width:7px;height:4px;
   border-left:2px solid var(--pink);border-bottom:2px solid var(--pink);transform:rotate(-45deg)}
 .up{width:100%;padding:11px;border-radius:10px;font-size:12px;font-weight:700;
-  letter-spacing:1.5px;color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink));
+  letter-spacing:1.5px;color:var(--on);background:var(--pink);
   box-shadow:0 8px 20px color-mix(in srgb,var(--pink) 23.9%,transparent)}
 .up:hover{filter:brightness(1.07)}
 
@@ -122,7 +123,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
     radial-gradient(48% 100% at 68% 45%, color-mix(in srgb,var(--pink) 18%,transparent), transparent 64%),
     repeating-linear-gradient(0deg,#ffffff04 0 1px,transparent 1px 36px),
     repeating-linear-gradient(90deg,#ffffff04 0 1px,transparent 1px 36px),
-    linear-gradient(105deg,#141019,#0B0810)}
+    linear-gradient(105deg,var(--art),#0B0810)}
 /* Fades the art out under the text, so the wordmark and buttons always have
    something flat to sit on however wide the window is. */
 .heroart::after{content:"";position:absolute;inset:0;
@@ -150,8 +151,8 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
   /* Rounded both sides. It was square on the right because a chevron button
      used to sit against it; that button is gone and a flat edge against
      nothing reads as a rendering fault. */
-  border-radius:14px;font-size:20px;font-weight:700;letter-spacing:2px;color:#2A0418;
-  background:linear-gradient(180deg,var(--pinkhi),var(--pink));
+  border-radius:14px;font-size:20px;font-weight:700;letter-spacing:2px;color:var(--on);
+  background:var(--pink);
   box-shadow:0 16px 38px color-mix(in srgb,var(--pink) 29%,transparent), inset 0 1px 0 #ffffff5e;
   transition:filter .13s}
 .launch svg{width:22px;height:22px;fill:currentColor;stroke:none}
@@ -208,7 +209,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .phead h2{margin:0;font-size:11.5px;letter-spacing:2px;font-weight:700;
   display:flex;align-items:center;gap:9px}
 .bul{width:7px;height:7px;border-radius:50%;background:var(--pink);box-shadow:0 0 9px var(--pink)}
-.tagnew{font-family:var(--m);font-size:9px;letter-spacing:1.2px;color:#2A0418;
+.tagnew{font-family:var(--m);font-size:9px;letter-spacing:1.2px;color:var(--on);
   background:var(--pink);border-radius:5px;padding:3px 8px;font-weight:700}
 .vtag{font-family:var(--m);font-size:10.5px;color:var(--pink)}
 
@@ -229,7 +230,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .outline:hover{color:var(--bone);border-color:var(--ash)}
 .outline.wide{align-self:stretch;justify-content:center}
 .solid{padding:12px;border-radius:10px;font-size:11.5px;font-weight:700;letter-spacing:1.3px;
-  color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink));margin-top:auto}
+  color:var(--on);background:var(--pink);margin-top:auto}
 .solid:hover{filter:brightness(1.07)}
 /* The Settings rows are 13px tall inside; a full-width .solid swallows the
    row, so the update button gets the compact shape the row already uses. */
@@ -263,7 +264,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
    cosmetics row uses - and everything else still paints straight onto this. */
 .featart{height:186px;border-radius:13px;margin-bottom:13px;
   display:grid;place-items:center;overflow:hidden;
-  background:radial-gradient(60% 60% at 50% 45%,color-mix(in srgb,var(--pink) 23.9%,transparent),transparent 70%),#141019;
+  background:radial-gradient(60% 60% at 50% 45%,color-mix(in srgb,var(--pink) 23.9%,transparent),transparent 70%),var(--art);
   background-size:cover;background-position:center;image-rendering:pixelated;
   border:1px solid var(--line)}
 .featart .capepanel{height:92%}
@@ -346,17 +347,17 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .feature{border:1px solid var(--line);border-radius:16px;background:var(--panel);
   padding:15px;display:flex;gap:16px;margin-bottom:10px}
 .fbig{width:110px;height:142px;border-radius:12px;flex:none;
-  background:radial-gradient(70% 70% at 50% 40%,color-mix(in srgb,var(--pink) 18%,transparent),transparent 70%),#141019;
+  background:radial-gradient(70% 70% at 50% 40%,color-mix(in srgb,var(--pink) 18%,transparent),transparent 70%),var(--art);
   background-size:cover;background-position:center;image-rendering:pixelated;
   border:1px solid var(--line)}
 .finfo{display:grid;align-content:center;gap:2px;min-width:0}
 .finfo b{font-size:19px;font-weight:700;display:flex;align-items:center;gap:9px}
-.prem{font-family:var(--m);font-size:8.5px;letter-spacing:1.2px;color:#2A0418;
+.prem{font-family:var(--m);font-size:8.5px;letter-spacing:1.2px;color:var(--on);
   background:var(--pink);border-radius:5px;padding:3px 7px}
 .finfo span{font-size:12.5px;color:var(--ash);margin-bottom:12px}
 .frow2{display:flex;gap:9px}
 .equip{padding:11px 30px;border-radius:10px;font-size:12px;font-weight:700;
-  letter-spacing:1.3px;color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink))}
+  letter-spacing:1.3px;color:var(--on);background:var(--pink)}
 .equip:hover{filter:brightness(1.07)}
 .wardrobe{width:44px;border-radius:10px;border:1px solid var(--line2);color:var(--ash);
   display:grid;place-items:center}
@@ -403,8 +404,8 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .cat{padding:8px 15px;border-radius:999px;border:1px solid var(--line2);
   color:var(--ash);font-size:11.5px;font-weight:600;letter-spacing:1.1px}
 .cat:hover{color:var(--bone)}
-.cat.on{background:linear-gradient(180deg,var(--pinkhi),var(--pink));
-  border-color:transparent;color:#2A0418}
+.cat.on{background:var(--pink);
+  border-color:transparent;color:var(--on)}
 
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:12px}
 .mod{border:1px solid var(--line);border-radius:15px;background:var(--panel);
@@ -446,7 +447,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .range{-webkit-appearance:none;appearance:none;width:220px;height:5px;border-radius:99px;
   background:#ffffff12;outline:0}
 .range::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
-  background:linear-gradient(180deg,var(--pinkhi),var(--pink));border:0;cursor:pointer;
+  background:var(--pink);border:0;cursor:pointer;
   box-shadow:0 2px 8px color-mix(in srgb,var(--pink) 40%,transparent)}
 .setval{font-family:var(--m);font-size:11.5px;color:var(--bone);min-width:74px;text-align:right}
 
@@ -466,13 +467,13 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .cos{border:1px solid var(--line);border-radius:15px;background:var(--panel);overflow:hidden;
   text-align:left;transition:border-color .15s,transform .15s}
 .cos:hover{border-color:color-mix(in srgb,var(--pink) 30.2%,transparent);transform:translateY(-2px)}
-.cosart{height:118px;background:#141019 center/cover no-repeat;image-rendering:pixelated;
+.cosart{height:118px;background:var(--art) center/cover no-repeat;image-rendering:pixelated;
   border-bottom:1px solid var(--line);position:relative}
 .cosbody{padding:11px 13px 13px;display:grid;gap:3px}
 .cosbody b{font-size:13px;font-weight:600}
 .cosbody span{font-family:var(--m);font-size:10.5px;color:var(--dim);letter-spacing:.8px}
 .owned{position:absolute;top:8px;right:8px;font-family:var(--m);font-size:8.5px;letter-spacing:1px;
-  color:#2A0418;background:var(--pink);border-radius:5px;padding:3px 7px}
+  color:var(--on);background:var(--pink);border-radius:5px;padding:3px 7px}
 .locked{position:absolute;top:8px;right:8px;font-family:var(--m);font-size:8.5px;letter-spacing:1px;
   color:var(--ash);background:#0009;border:1px solid var(--line2);border-radius:5px;padding:3px 7px}
 
@@ -486,9 +487,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .cos.lockedcard .cosart:not(.tagart){filter:saturate(.45) brightness(.8)}
 .cos.lockedcard .tagart{opacity:.92}
 .wornbadge{position:absolute;top:8px;right:8px;font-family:var(--m);font-size:8.5px;
-  letter-spacing:1px;color:#2A0418;background:var(--good);border-radius:5px;padding:3px 7px}
+  letter-spacing:1px;color:var(--on);background:var(--good);border-radius:5px;padding:3px 7px}
 .cosact{margin:0 13px 13px;padding:8px 0;border-radius:9px;font-size:10.5px;font-weight:700;
-  letter-spacing:1.1px;color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink))}
+  letter-spacing:1.1px;color:var(--on);background:var(--pink)}
 .cosact:hover{filter:brightness(1.07)}
 .cosact.off{background:none;border:1px solid var(--line2);color:var(--ash)}
 .cosact.off:hover{color:var(--bone)}
@@ -497,7 +498,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 /* A tag has no artwork - it IS text - so the tile draws the tag itself rather
    than pointing at a PNG that does not exist and showing a broken tile. */
 .tagart{display:grid;place-items:center;padding:10px;
-  background:radial-gradient(75% 75% at 50% 45%,color-mix(in srgb,var(--pink) 12.2%,transparent),transparent 70%),#141019}
+  background:radial-gradient(75% 75% at 50% 45%,color-mix(in srgb,var(--pink) 12.2%,transparent),transparent 70%),var(--art)}
 .mctag{font-family:var(--m);font-size:13px;font-weight:700;line-height:1.35;
   text-align:center;word-break:break-word;
   /* Minecraft draws tags on a dark HUD; without this the darker codes (&0, &1)
@@ -515,7 +516,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
    a person's face sideways, so the panel keeps its own shape and sits on the
    tile's backdrop. */
 .capeart{display:grid;place-items:center;
-  background:radial-gradient(70% 70% at 50% 40%,color-mix(in srgb,var(--pink) 10.2%,transparent),transparent 70%),#141019}
+  background:radial-gradient(70% 70% at 50% 40%,color-mix(in srgb,var(--pink) 10.2%,transparent),transparent 70%),var(--art)}
 .capeart i,.capepanel{display:block;height:100%;aspect-ratio:10/16;border-radius:4px;
   /* The artwork is a photograph, not pixel art. Nearest-sampling a minified
      photo is what makes edges crawl - see the same note in BandLayout. */
@@ -525,7 +526,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 
 /* A cosmetic whose file is not in the bucket. Says so, rather than sitting
    there as an empty box that reads as "still loading" forever. */
-.goneart{display:grid;place-items:center;background:#141019;
+.goneart{display:grid;place-items:center;background:var(--art);
   border-bottom:1px solid var(--line)}
 .goneart span{font-family:var(--m);font-size:9.5px;letter-spacing:1.1px;
   color:var(--dim);text-align:center;line-height:1.6}
@@ -539,7 +540,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;
 .srvmeta b{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:9px}
 .srvmeta i{font-style:normal;font-family:var(--m);font-size:11px;color:var(--dim)}
 .play{padding:10px 22px;border-radius:10px;font-size:11.5px;font-weight:700;letter-spacing:1.2px;
-  color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink))}
+  color:var(--on);background:var(--pink)}
 .play:hover{filter:brightness(1.07)}
 
 /* The right column belongs to the home page. Elsewhere the main column gets
@@ -618,7 +619,7 @@ body.home .rightcol{display:block}
 .jarmeta b{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:9px}
 .jarmeta i{font-style:normal;font-size:11.5px;color:var(--dim);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jartag{font-family:var(--m);font-size:8.5px;letter-spacing:1px;color:#2A0418;
+.jartag{font-family:var(--m);font-size:8.5px;letter-spacing:1px;color:var(--on);
   background:var(--pink);border-radius:5px;padding:3px 7px}
 .jarver{font-family:var(--m);font-size:10px;color:var(--ash);border:1px solid var(--line2);
   border-radius:5px;padding:3px 6px}
@@ -641,7 +642,7 @@ body.home .rightcol{display:block}
 .ghost.tiny{padding:5px 10px;font-size:10.5px}
 .frow .act{display:flex;gap:6px}
 .frow .mini{padding:5px 10px;border-radius:8px;font-size:10.5px;font-weight:700;
-  letter-spacing:.6px;color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink))}
+  letter-spacing:.6px;color:var(--on);background:var(--pink)}
 .frow .mini.ghosty{background:none;border:1px solid var(--line2);color:var(--ash)}
 .frow .mini.ghosty:hover{color:var(--bone)}
 .fsection{font-family:var(--m);font-size:9.5px;letter-spacing:1.6px;color:var(--dim);
@@ -684,7 +685,7 @@ body.home .rightcol{display:block}
 .vertile i{font-family:var(--m); font-size:10px; letter-spacing:1.4px;
            text-transform:uppercase; color:var(--good); font-style:normal}
 .vertile:not(.soon):hover{border-color:var(--line2)}
-.vertile.on{border-color:var(--pink); background:linear-gradient(160deg,#23102040,var(--panel))}
+.vertile.on{border-color:var(--pink); background:var(--panel2)}
 .vertile.on i{color:var(--pink)}
 /* The one you are playing wins the row - it is the only tile whose label is a
    status rather than an offer. */
@@ -710,7 +711,7 @@ body.home .rightcol{display:block}
   transition:color .15s, border-color .15s, background .15s;
 }
 .verchip:hover{color:var(--bone); border-color:var(--ash)}
-.verchip.on{color:#2A0418; background:var(--pink); border-color:var(--pink)}
+.verchip.on{color:var(--on); background:var(--pink); border-color:var(--pink)}
 
 /* Settings > Copy from another version. A native select, dressed as a textbox. */
 select.textbox.pick{cursor:pointer;padding:7px 10px;min-width:150px}
@@ -737,12 +738,12 @@ select.textbox.pick:disabled{opacity:.5;cursor:default}
 .tosfine{margin:0 0 18px;color:var(--dim);font-size:11.5px}
 .tosbtns{display:flex;gap:8px;align-items:center}
 .tosbtns .grow{flex:1}
-.tosok{padding:9px 18px;border-radius:9px;background:var(--pink);color:#1A0512;font-weight:700;font-size:13px}
+.tosok{padding:9px 18px;border-radius:9px;background:var(--pink);color:var(--on);font-weight:700;font-size:13px}
 .tosok:hover{background:var(--pinkhi)}
 
 /* FEATURED tag on the owner's pinned servers (1.2.1). */
 .ftag{font-family:var(--m);font-size:9px;font-weight:700;letter-spacing:1.2px;
-  color:#2A0418;background:var(--pink);border-radius:4px;padding:2px 6px;margin-right:8px;
+  color:var(--on);background:var(--pink);border-radius:4px;padding:2px 6px;margin-right:8px;
   vertical-align:2px}
 
 /* =====================================================================
@@ -771,7 +772,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .profcard:hover{border-color:var(--line2)}
 .profcard.on{border-color:color-mix(in srgb,var(--pink) 47.8%,transparent);cursor:default;
   background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--pink) 16.9%,transparent),transparent 55%),
-             linear-gradient(160deg,#1C1224,var(--panel))}
+             linear-gradient(160deg,var(--panel2),var(--panel))}
 .pcbg{position:absolute;right:-6px;bottom:-34px;font-size:150px;font-weight:700;letter-spacing:-8px;
   line-height:1;color:#ffffff06;pointer-events:none}
 .profcard.on .pcbg{color:color-mix(in srgb,var(--pink) 7.1%,transparent)}
@@ -779,7 +780,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .pcver{font-size:30px;font-weight:700;letter-spacing:-1px;line-height:1}
 .pill{font-family:var(--m);font-size:9px;letter-spacing:1.3px;padding:4px 8px;border-radius:6px;
   border:1px solid var(--line2);color:var(--ash)}
-.pill.sel{color:#2A0418;background:var(--pink);border-color:var(--pink)}
+.pill.sel{color:var(--on);background:var(--pink);border-color:var(--pink)}
 .pill.hot{color:var(--gold);border-color:#FFC83D55}
 .pcstats{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:14px}
 .pcstats i{display:block;font-style:normal;font-family:var(--m);font-size:9.5px;letter-spacing:1.4px;color:var(--dim)}
@@ -850,7 +851,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   border:1px solid var(--line);overflow:hidden;
   background:radial-gradient(60% 45% at 50% 38%,color-mix(in srgb,var(--pink) 18.8%,transparent),transparent 70%),
              radial-gradient(80% 30% at 50% 100%,color-mix(in srgb,var(--pink) 10.2%,transparent),transparent 70%),
-             linear-gradient(180deg,#140F1C,#0B0910)}
+             var(--art)}
 .stage::after{content:"";position:absolute;left:18%;right:18%;bottom:9%;height:22px;border-radius:50%;
   background:radial-gradient(closest-side,#000000B3,transparent);pointer-events:none}
 .stage.previewing{border-color:color-mix(in srgb,var(--pink) 47.8%,transparent)}
@@ -879,7 +880,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .slots{display:grid;grid-template-columns:1fr;gap:8px}
 .slot{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:14px;border:1px solid var(--line);
   background:var(--panel);min-width:0}
-.slotart{width:34px;height:44px;flex:none;border-radius:8px;background:#141019;display:grid;place-items:center;overflow:hidden}
+.slotart{width:34px;height:44px;flex:none;border-radius:8px;background:var(--art);display:grid;place-items:center;overflow:hidden}
 .slotart i{display:block;height:100%;aspect-ratio:10/16}
 .slotart.tagslot{width:auto;min-width:40px;max-width:96px;height:40px;padding:0 6px}
 .slotart.tagslot .mctag{font-size:9.5px;white-space:nowrap}
@@ -900,7 +901,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .cos2.worn{border-color:#3ED47F80}
 .cos2.trying{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink),0 10px 30px color-mix(in srgb,var(--pink) 14.9%,transparent)}
 .c2art{height:170px;position:relative;display:grid;place-items:center;border-bottom:1px solid var(--line);
-  background:radial-gradient(70% 60% at 50% 40%,color-mix(in srgb,var(--pink) 10.2%,transparent),transparent 70%),#141019 center/cover no-repeat}
+  background:radial-gradient(70% 60% at 50% 40%,color-mix(in srgb,var(--pink) 10.2%,transparent),transparent 70%),var(--art) center/cover no-repeat}
 .c2art.capeart i{display:block;height:84%;aspect-ratio:10/16;border-radius:4px;image-rendering:auto;
   box-shadow:0 12px 26px #000000A6}
 .cos2.shop .c2art.capeart i{filter:saturate(.8)}
@@ -916,7 +917,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .c2body b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c2body span{font-family:var(--m);font-size:10px;color:var(--dim);letter-spacing:.8px}
 .c2act{margin:0 12px 12px;padding:8px 0;border-radius:9px;font-size:10.5px;font-weight:700;letter-spacing:1.1px;
-  color:#2A0418;background:linear-gradient(180deg,var(--pinkhi),var(--pink))}
+  color:var(--on);background:var(--pink)}
 .c2act:hover{filter:brightness(1.07)}
 .c2act.off{background:none;border:1px solid var(--line2);color:var(--ash)}
 .c2act.off:hover{color:var(--bone);border-color:var(--ash)}

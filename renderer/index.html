@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <title>Pink Pony Client</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<!-- The season's look (1.3.10): colours and pictures only. Empty it for plain pink. -->
+<link rel="stylesheet" href="look.css">
+<!-- The season (season.css + season.js). Empty both to take it off. -->
 <link rel="stylesheet" href="season.css">
+<!-- Your color, set before anything is drawn. -->
+<script src="look.js"></script>
 </head>
 <body>
+
+<div class="scene" id="scene" aria-hidden="true"></div>
 
 <header class="top">
   <div class="logo">
     <span class="mark"></span>
-    <span class="logotext"><b>PINK PONY</b><i>CLIENT</i></span>
+    <b class="logotext">PINK PONY</b>
   </div>
-  <span class="chip live"><i></i>ONLINE</span>
+  <nav class="navs">
+    <button class="nav on" data-page="home">Home</button>
+    <button class="nav" data-page="profiles">Profiles</button>
+    <button class="nav" data-page="cosmetics">Cosmetics</button>
+    <button class="nav" data-page="settings">Settings</button>
+  </nav>
   <div class="grow"></div>
+  <button class="ico" id="friendsBtn" title="Friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0 1 12 0M15 20a5 5 0 0 1 6-4"/></svg></button>
+  <button class="ico" id="bell" title="Notifications"><svg viewBox="0 0 24 24"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 21h4"/></svg></button>
+  <button class="ico" id="sideBtn" title="Hide the side bar"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM15 5v14M7 9l3 3-3 3"/></svg></button>
   <button class="acct" id="acct">
     <span class="face" id="acctFace"></span>
     <span class="who">
@@ -37,10 +49,6 @@
     <div id="notifList"></div>
   </div>
 
-  <span class="vline"></span>
-  <button class="ico" id="friendsBtn" title="Friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0 1 12 0M15 20a5 5 0 0 1 6-4"/></svg></button>
-  <button class="ico" id="bell" title="Notifications"><svg viewBox="0 0 24 24"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 21h4"/></svg></button>
-  <button class="ico" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8 2 2 0 1 1-2.8 2.8 1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5 2 2 0 1 1-4 0 1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3 2 2 0 1 1-2.8-2.8 1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1 2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8 2 2 0 1 1 2.8-2.8 1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5 2 2 0 1 1 4 0 1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3 2 2 0 1 1 2.8 2.8 1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1 2 2 0 1 1 0 4 1.6 1.6 0 0 0-1.5 1z"/></svg></button>
   <div class="wbtns">
     <button data-win="min">&#8211;</button><button data-win="max">&#9723;</button>
     <button data-win="close" class="x">&times;</button>
@@ -48,117 +56,17 @@
 </header>
 
 <div class="shell">
-
-  <nav class="side">
-    <button class="nav on" data-page="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>HOME</button>
-    <button class="nav" data-page="profiles"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4"/><path d="M4 17l8 4 8-4"/></svg>PROFILES</button>
-    <button class="nav" data-page="cosmetics"><svg viewBox="0 0 24 24"><path d="M8 4l4 2 4-2 4 3-3 3v10H7V10L4 7z"/></svg>COSMETICS</button>
-    
-    <button class="nav" data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8 2 2 0 1 1-2.8 2.8 1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5 2 2 0 1 1-4 0 1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3 2 2 0 1 1-2.8-2.8 1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1 2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8 2 2 0 1 1 2.8-2.8 1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5 2 2 0 1 1 4 0 1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3 2 2 0 1 1 2.8 2.8 1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1 2 2 0 1 1 0 4 1.6 1.6 0 0 0-1.5 1z"/></svg>SETTINGS</button>
-
-    <div class="grow"></div>
-
-    <div class="plus">
-      <div class="plushead">
-        <span class="gem"><svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 9v12"/></svg></span><b>PREMIUM</b>
-      </div>
-      <p>$5.99 a month. Buy it on our website.</p>
-      <!-- What Premium adds (1.3.10, the public release) - the same list as the store
-           page. The client, every mod and shaders are free for everyone now. -->
-      <ul class="perks">
-        <li>Beta updates - new stuff first</li>
-        <li>Cloud saves - your settings on any PC</li>
-        <li>Premium-only tags</li>
-        <li>Premium role in Discord</li>
-        <li>Keeps Pink Pony going</li>
-      </ul>
-      <button class="up">GET PREMIUM</button>
-    </div>
-
-    <div class="socials">
-      <a href="#" data-discord title="Discord"><svg viewBox="0 0 24 24"><path d="M8 6a12 12 0 0 1 8 0l1 2a13 13 0 0 1 2 8 15 15 0 0 1-4 2l-1-2a10 10 0 0 0 1-1 12 12 0 0 1-6 0 10 10 0 0 0 1 1l-1 2a15 15 0 0 1-4-2 13 13 0 0 1 2-8z"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14.5" cy="13" r="1.1"/></svg></a>
-      <a href="#" title="X"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg></a>
-      <a href="#" data-youtube title="YouTube"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></a>
-      <a href="#" data-tiktok title="TikTok"><svg viewBox="0 0 24 24"><path d="M14 4v9a4 4 0 1 1-3-3.9"/><path d="M14 6a5 5 0 0 0 5 4"/></svg></a>
-    </div>
-    <p class="sidever" id="sideVer"></p>
-  </nav>
-
   <main class="main">
     <section class="page on" data-page="home">
-
-      <!-- ================= hero ================= -->
-      <div class="hero">
-        <div class="heroart"></div>
-        <span class="ready"><i></i>READY TO PLAY</span>
-
-        <div class="heroin">
-          <p class="eyebrow">PINK PONY CLIENT</p>
-          <div class="wordmark" role="img" aria-label="Pink Pony"></div>
-          <p class="tagline">Built different. &nbsp;Play better.</p>
-
-          <div class="cta">
-            <button class="launch" id="play">
-              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>LAUNCH
-            </button>
-          </div>
-
-          <div class="verrow">
-            <button class="verbox" id="verBox">
-              <b id="verNum">1.21.1</b>
-              <i id="profName">Default</i>
-              <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-
-            <button class="cog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8 2 2 0 1 1-2.8 2.8 1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5 2 2 0 1 1-4 0 1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3 2 2 0 1 1-2.8-2.8 1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1 2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8 2 2 0 1 1 2.8-2.8 1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5 2 2 0 1 1 4 0 1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3 2 2 0 1 1 2.8 2.8 1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1 2 2 0 1 1 0 4 1.6 1.6 0 0 0-1.5 1z"/></svg></button>
-          </div>
-
-          <div class="progress" id="progress" hidden>
-            <span class="track"><i id="bar"></i></span>
-            <span class="ptxt" id="progressText">Preparing…</span>
-          </div>
-        </div>
-
+      <!-- The version you play, big, over the picture. Opens Profiles. -->
+      <button class="verbox" id="verBox">
+        <b id="verNum">1.21.1</b>
+        <span><i id="profName">Default</i><em id="verState"></em><u>Change <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></u></span>
+      </button>
+      <div class="homesrv">
+        <h2>Featured servers</h2>
+        <div class="servers" id="servers"></div>
       </div>
-
-      <!-- ================= three panels ================= -->
-      <div class="trio">
-
-        <div class="panel update">
-          <div class="phead">
-            <h2><i class="bul"></i>LATEST UPDATE</h2>
-            <span class="tagnew">NEW</span><span class="vtag" id="updVer">v1.21.1</span>
-          </div>
-          <!-- Both filled by loadUpdate() from client_builds. Empty here so
-               a slow or failed query shows nothing rather than briefly showing
-               an invented release called "Hoofbeat Update". -->
-          <h3></h3>
-          <ul class="ticks"></ul>
-          <button class="outline">VIEW PATCH NOTES <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></button>
-          <div class="sprayart"></div>
-        </div>
-
-        <div class="panel">
-          <div class="phead"><h2>RECENT ACTIVITY</h2></div>
-          <div class="acts" id="acts"></div>
-          <button class="outline wide">VIEW FULL HISTORY <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></button>
-        </div>
-
-        <div class="panel feat" id="featPanel">
-          <div class="phead"><h2>FEATURED COSMETIC</h2></div>
-          <div class="featart" id="featArt"></div>
-          <!-- Filled by loadFeatured(). Left EMPTY on purpose: these used to
-               read "Neon Wings" / "Epic Back Bling", a cosmetic that has never
-               existed described with a rarity we do not use, and it showed
-               whenever the catalogue had nothing listed to feature. -->
-          <h3 class="featname"></h3>
-          <p class="featsub"></p>
-          <button class="solid">VIEW IN COSMETICS</button>
-        </div>
-      </div>
-
-      <div class="sechead"><h2><i class="bul"></i>FEATURED SERVERS</h2></div>
-      <div class="servers" id="servers"></div>
     </section>
 
 
@@ -272,9 +180,26 @@
         <p class="setnote" id="setNote"></p>
       </div>
 
+      <!-- Look (1.3.32): your color, for the whole launcher. Drawn by app.js. -->
+      <div class="setgroup look">
+        <h3>Look</h3>
+        <div class="setrow col">
+          <div class="setmeta"><b>Color</b><i>Changes the whole launcher right away.</i></div>
+          <div class="swatches" id="swatches"></div>
+        </div>
+        <div class="setrow">
+          <div class="setmeta"><b>Any color</b><i>Very dark ones are made a bit lighter, so you can still read everything.</i></div>
+          <div class="setctl"><span class="setval" id="accentHex"></span><input type="color" id="accentAny" aria-label="Any color"></div>
+        </div>
+        <div class="setrow">
+          <div class="setmeta"><b>Moving players</b><i>The three players on the home page. They stop by themselves while you're in the game.</i></div>
+          <div class="setctl"><button class="sw2" id="movingArt" aria-pressed="true"></button></div>
+        </div>
+      </div>
+
       <div class="setcols">
       <div class="setgroup">
-        <h3><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 12h3M9.5 10.5v3M15 11h.01M17 13h.01"/></svg>GAME</h3>
+        <h3><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 12h3M9.5 10.5v3M15 11h.01M17 13h.01"/></svg>Game</h3>
 
         <div class="setrow col">
           <div class="setmeta"><b>Memory <span class="memhint" id="memHint"></span></b><i>How much RAM Minecraft may use. 4-8 GB suits almost everyone; more is not faster.</i></div>
@@ -314,7 +239,7 @@
       </div>
 
       <div class="setgroup">
-        <h3><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>FILES</h3>
+        <h3><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</h3>
 
         <div class="setrow">
           <div class="setmeta"><b>Game folder</b><i>Pink Pony keeps its own install, away from .minecraft.</i></div>
@@ -344,7 +269,7 @@
       </div>
 
       <div class="setgroup">
-        <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>ACCOUNT</h3>
+        <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</h3>
 
         <div class="setrow">
           <div class="setmeta"><b>Access code</b><i>The code from <b>/generate</b> in the Discord.</i></div>
@@ -363,7 +288,7 @@
       </div>
 
       <div class="setgroup">
-        <h3><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>LAUNCHER</h3>
+        <h3><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Launcher</h3>
 
         <div class="setrow">
           <div class="setmeta"><b>Hide when the game starts</b><i>The launcher gets out of the way while you play.</i></div>
@@ -407,7 +332,7 @@
       </div>
 
       <div class="setgroup span2">
-        <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>ABOUT</h3>
+        <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>About</h3>
 
         <!-- Filled by app.js from the PACKAGED version, so it cannot disagree
              with what the updater compares against. -->
@@ -445,7 +370,7 @@
   </main>
 
   <aside class="rightcol">
-    <div class="rhead fhead"><h2>FRIENDS <em id="friendCount"></em></h2>
+    <div class="rhead fhead"><h2>Friends <em id="friendCount"></em></h2>
       <span class="fbtns">
         <!-- What your friends see (1.3.14), like Steam's Online / Invisible. -->
         <button class="ghost tiny fstat" id="friendStatus" title="What your friends see"
@@ -468,7 +393,36 @@
     </div>
     <p class="setnote" id="friendNote"></p>
 
-    <div class="rhead mt"><h2>COSMETICS</h2><a href="#" id="cosViewAll">View All &rsaquo;</a></div>
+    <div class="plus">
+      <div class="plushead">
+        <span class="gem"><svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 9v12"/></svg></span><b>Premium</b>
+      </div>
+      <p>$5.99 a month. Buy it on our website.</p>
+      <!-- What Premium adds (1.3.10, the public release) - the same list as the store
+           page. The client, every mod and shaders are free for everyone now. -->
+      <ul class="perks">
+        <li>Beta updates - new stuff first</li>
+        <li>Cloud saves - your settings on any PC</li>
+        <li>Premium-only tags</li>
+        <li>Premium role in Discord</li>
+        <li>Keeps Pink Pony going</li>
+      </ul>
+      <button class="up">Get Premium</button>
+    </div>
+
+    <div class="panel feat" id="featPanel">
+          <div class="phead"><h2>Featured cosmetic</h2></div>
+          <div class="featart" id="featArt"></div>
+          <!-- Filled by loadFeatured(). Left EMPTY on purpose: these used to
+               read "Neon Wings" / "Epic Back Bling", a cosmetic that has never
+               existed described with a rarity we do not use, and it showed
+               whenever the catalogue had nothing listed to feature. -->
+          <h3 class="featname"></h3>
+          <p class="featsub"></p>
+          <button class="solid">View in Cosmetics</button>
+        </div>
+
+    <div class="rhead mt"><h2>Your cosmetic</h2><a href="#" id="cosViewAll">View All &rsaquo;</a></div>
     <div class="feature">
       <div class="fbig" id="featSkin"></div>
       <div class="finfo">
@@ -483,15 +437,52 @@
     <p class="setnote" id="cosNote"></p>
     <div class="tiles" id="tiles"></div>
 
+    <div class="panel update">
+          <div class="phead">
+            <h2><i class="bul"></i>What's new</h2>
+            <span class="tagnew">NEW</span><span class="vtag" id="updVer">v1.21.1</span>
+          </div>
+          <!-- Both filled by loadUpdate() from client_builds. Empty here so
+               a slow or failed query shows nothing rather than briefly showing
+               an invented release called "Hoofbeat Update". -->
+          <h3></h3>
+          <ul class="ticks"></ul>
+          <button class="outline">Patch notes <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></button>
+          <div class="sprayart"></div>
+        </div>
+
+    <div class="panel">
+          <div class="phead"><h2>Recent activity</h2></div>
+          <div class="acts" id="acts"></div>
+          <button class="outline wide">VIEW FULL HISTORY <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></button>
+        </div>
+
     <a class="joinus" href="#" data-discord>
       <div>
-        <b>PINK PONY DISCORD</b>
+        <b>Pink Pony Discord</b>
         <span>Codes, updates and help. It is where everything happens.</span>
       </div>
       <span class="dsc"><svg viewBox="0 0 24 24"><path d="M8 6a12 12 0 0 1 8 0l1 2a13 13 0 0 1 2 8 15 15 0 0 1-4 2l-1-2a10 10 0 0 0 1-1 12 12 0 0 1-6 0 10 10 0 0 0 1 1l-1 2a15 15 0 0 1-4-2 13 13 0 0 1 2-8z"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14.5" cy="13" r="1.1"/></svg></span>
     </a>
+
+    <div class="socials">
+      <a href="#" data-discord title="Discord"><svg viewBox="0 0 24 24"><path d="M8 6a12 12 0 0 1 8 0l1 2a13 13 0 0 1 2 8 15 15 0 0 1-4 2l-1-2a10 10 0 0 0 1-1 12 12 0 0 1-6 0 10 10 0 0 0 1 1l-1 2a15 15 0 0 1-4-2 13 13 0 0 1 2-8z"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14.5" cy="13" r="1.1"/></svg></a>
+      <a href="#" title="X"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg></a>
+      <a href="#" data-youtube title="YouTube"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></a>
+      <a href="#" data-tiktok title="TikTok"><svg viewBox="0 0 24 24"><path d="M14 4v9a4 4 0 1 1-3-3.9"/><path d="M14 6a5 5 0 0 0 5 4"/></svg></a>
+    </div>
+    <p class="sidever" id="sideVer"></p>
   </aside>
 
+</div>
+
+<!-- LAUNCH: on every page, with the download progress on top of it. -->
+<div class="launchbar">
+  <button class="launch" id="play">LAUNCH</button>
+  <div class="progress" id="progress" hidden>
+            <span class="track"><i id="bar"></i></span>
+            <span class="ptxt" id="progressText">Preparing…</span>
+  </div>
 </div>
 
 <!-- Terms of Service: shown once per version of the Terms, before the first
@@ -545,5 +536,6 @@
 
 <script src="vendor/skinview3d.bundle.js"></script>
 <script src="app.js"></script>
+<script src="season.js"></script>
 </body>
 </html>
