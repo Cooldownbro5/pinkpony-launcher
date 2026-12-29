@@ -759,7 +759,7 @@ function showAccount(acc) {
 /* ---------------- content from Supabase ---------------- */
 /* The same project the client and the website use. Read only, publishable key
    - exactly what the website already does in the open. */
-const SB = 'https://bqqelxngcqubuskfwnvy.supabase.co';
+const SB = 'https://api.pinkponyclient.com';
 const KEY = 'sb_publishable_SDzCCGzoap9fpUuwlA07Jg_EZFD4FQk';
 const H = { apikey: KEY, Authorization: 'Bearer ' + KEY };
 

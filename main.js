@@ -2340,7 +2340,7 @@ async function ensureFabric(gameDir, mcVersion) {
  * without its API dependency fails at load with a message players will bring
  * to you rather than read.
  */
-const SB_URL = 'https://bqqelxngcqubuskfwnvy.supabase.co';
+const SB_URL = 'https://api.pinkponyclient.com';
 const SB_KEY = 'sb_publishable_SDzCCGzoap9fpUuwlA07Jg_EZFD4FQk';
 
 async function download(url, dest) {
