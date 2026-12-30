@@ -133,4 +133,65 @@ function missingMessage(mcVersion, need, why) {
     + `${exact} (64-bit) and choose its javaw.exe in Settings > Java.`;
 }
 
-module.exports = { fits, offlineNeed, java8Candidates, pickInstalled, missingMessage, trustsMojang, MOJANG_ROOT };
+/*
+ * A CURRENT JAVA 8 FOR 1.8.9 (1.3.34).
+ *
+ * Mojang's jre-legacy is Java 8u51 from 2015. Players on it had the game die
+ * inside Java's own memory cleanup (hs_err files, jvm.dll, VMThread), and its
+ * old network code has caused trouble as well. So on 64-bit Windows 1.8.9 now
+ * runs on this one build of Eclipse Temurin, downloaded once into
+ * <root>/runtime/java-8u514/. A Java 8 picked in Settings still wins, and if
+ * the download fails the launcher does what it did up to 1.3.33.
+ *
+ * One exact file with its sha256, not "the newest": what runs is what was
+ * tested. For a newer one change these five lines and run npm run test:java.
+ */
+const JAVA8 = {
+  name: '8u514',
+  component: 'java-8u514',
+  url: 'https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u514-b01/OpenJDK8U-jre_x64_windows_hotspot_8u514b01.zip',
+  sha256: '24c1162da5716dc261a57544a9a97ab302f5b3bd425ebea68769a39a29af3efe',
+  folder: 'jdk8u514-b01-jre/'
+};
+
+/** Is there a Java 8 of our own for this version on this computer? */
+function hasOwn8(need, platform = process.platform, arch = process.arch) {
+  return !!need && need.major === 8 && platform === 'win32' && arch === 'x64';
+}
+
+/*
+ * Unpacks a zip into dir, leaving out its top folder. A file already there is
+ * written over. Everything has to land inside dir, and every size has to match.
+ */
+async function unzipInto(buf, dir, folder, progress = () => {}) {
+  const fs = require('fs'), zlib = require('zlib');
+  let end = -1;
+  for (let i = buf.length - 22; i >= 0 && i > buf.length - 66000; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error('the Java download is not a zip');
+  const count = buf.readUInt16LE(end + 10), base = path.resolve(dir) + path.sep;
+  let p = buf.readUInt32LE(end + 16), files = 0;
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('the Java download is damaged');
+    const method = buf.readUInt16LE(p + 10), packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
+    const nameLen = buf.readUInt16LE(p + 28), at = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+    if (!name.startsWith(folder) || name.endsWith('/')) continue;
+    const to = path.resolve(dir, name.slice(folder.length));
+    if (!to.startsWith(base)) throw new Error('the Java download has a file outside its folder');
+    const start = at + 30 + buf.readUInt16LE(at + 26) + buf.readUInt16LE(at + 28);
+    const raw = buf.subarray(start, start + packed);
+    if (method !== 0 && method !== 8) throw new Error('the Java download is packed in an unknown way');
+    const data = method === 8 ? zlib.inflateRawSync(raw) : raw;
+    if (data.length !== size) throw new Error(`the Java download is damaged (${name})`);
+    await fs.promises.mkdir(path.dirname(to), { recursive: true });
+    await fs.promises.writeFile(to, data);
+    progress(++files, count);
+  }
+  if (!files) throw new Error('the Java download is empty');
+  return files;
+}
+
+module.exports = { JAVA8, hasOwn8, unzipInto, fits, offlineNeed, java8Candidates, pickInstalled, missingMessage, trustsMojang, MOJANG_ROOT };

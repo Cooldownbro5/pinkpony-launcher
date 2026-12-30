@@ -3310,6 +3310,32 @@ async function ensureJava(root, mcVersion, customPath) {
     offline = true;
   }
 
+  const checks = {
+    skipped: (have) => addEvent('java', `Skipped the Java set in Settings for ${mcVersion}`,
+      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major <= 8 ? 'exactly ' : ''}${need.major}`),
+    trusted: (p) => javaRules.trustsMojang(javaCacerts(p)),
+    untrusted: (p) => addEvent('java', `Skipped an old Java for ${mcVersion}`,
+      `${p === 'java' ? 'the Java on the PATH' : p} can't log in to Minecraft servers (its certificates are too old)`)
+  };
+
+  // 1.8.9 on Windows: a current Java 8 of our own (1.3.34, see JAVA8 in java.js).
+  // Only a Java 8 picked in Settings goes before it. No luck: as up to 1.3.33.
+  if (javaRules.hasOwn8(need)) {
+    if (customPath) {
+      const set = javaRules.pickInstalled({
+        need, customPath, majorOf: (p) => (p === customPath ? javaMajor(p) : 0),
+        exists: () => false, ...checks
+      });
+      if (set) return set;
+      customPath = '';
+    }
+    try {
+      return await ownJava8(root);
+    } catch (e) {
+      addEvent('java', `Could not get Java ${javaRules.JAVA8.name}, using another Java 8`, e?.message || String(e));
+    }
+  }
+
   const dir = path.join(root, 'runtime', need.component);
   const marker = path.join(dir, '.pinkpony-complete');
   const exe = process.platform === 'win32'
@@ -3327,11 +3353,7 @@ async function ensureJava(root, mcVersion, customPath) {
     candidates: need.major <= 8 ? javaRules.java8Candidates({
       listDir: (d) => { try { return fs.readdirSync(d); } catch { return []; } }
     }) : [],
-    skipped: (have) => addEvent('java', `Skipped the Java set in Settings for ${mcVersion}`,
-      `it is Java ${have || '?'}; ${mcVersion} needs ${need.major <= 8 ? 'exactly ' : ''}${need.major}`),
-    trusted: (p) => javaRules.trustsMojang(javaCacerts(p)),
-    untrusted: (p) => addEvent('java', `Skipped an old Java for ${mcVersion}`,
-      `${p === 'java' ? 'the Java on the PATH' : p} can't log in to Minecraft servers (its certificates are too old)`)
+    ...checks
   });
   if (found) return found;
   if (offline) throw new Error(javaRules.missingMessage(mcVersion, need, 'Mojang could not be reached to download it'));
@@ -3341,6 +3363,57 @@ async function ensureJava(root, mcVersion, customPath) {
   } catch (e) {
     throw new Error(javaRules.missingMessage(mcVersion, need, e?.message || String(e)));
   }
+}
+
+/*
+ * The Java 8 pinned in java.js, downloaded once into <root>/runtime/. Checked
+ * against its sha256 before anything is unpacked; the marker is written last,
+ * so one that was cut off is simply fetched again.
+ */
+let gettingJava8 = null;
+function ownJava8(root) {
+  const j = javaRules.JAVA8;
+  const dir = path.join(root, 'runtime', j.component);
+  const marker = path.join(dir, '.pinkpony-complete');
+  const exe = path.join(dir, 'bin', 'javaw.exe');
+  const java = { path: exe, major: 8, name: j.name, from: 'own' };
+  if (fs.existsSync(marker) && fs.existsSync(exe)) return java;
+  // Two games started at once share the one download.
+  gettingJava8 = gettingJava8 || (async () => {
+    say(6, `Getting Java ${j.name}…`);
+    const buf = await fetchWhole(j.url, (got, all) => say(6, `Getting Java ${j.name}… ${Math.round((got / all) * 100)}%`));
+    if (require('crypto').createHash('sha256').update(buf).digest('hex') !== j.sha256) throw new Error('the download was damaged');
+    say(6, `Unpacking Java ${j.name}…`);
+    await javaRules.unzipInto(buf, dir, j.folder);
+    // It has to start here, or the game would not either.
+    if (javaMajor(exe) !== 8) throw new Error('it does not start on this computer');
+    fs.writeFileSync(marker, `${j.name}\n`);
+    addEvent('java', `Installed Java ${j.name}`, j.component);
+    return java;
+  })().finally(() => { gettingJava8 = null; });
+  return gettingJava8;
+}
+
+/** A whole download in memory. Given up when nothing arrives for 20 seconds. */
+async function fetchWhole(url, progress) {
+  const stop = new AbortController();
+  let timer;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('the download stopped')), 20000); };
+  alive();
+  try {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    const all = Number(res.headers.get('content-length')) || 0;
+    const parts = [];
+    let got = 0, said = 0;
+    for await (const part of res.body) {
+      alive();
+      parts.push(Buffer.from(part));
+      got += part.length;
+      if (all && got - said > all / 50) { said = got; progress(got, all); }
+    }
+    return Buffer.concat(parts);
+  } finally { clearTimeout(timer); }
 }
 
 /* Mojang's own runtime for this version, into <root>/runtime/<component>/. */
@@ -3714,6 +3787,9 @@ async function launchOne(opts, held) {
   try { fs.mkdirSync(crashDir, { recursive: true }); } catch { /* the JVM falls back to its own default */ }
   const jvmExtra = [
     ...(java.major >= 22 ? ['-XX:+IgnoreUnrecognizedVMOptions'] : []),
+    // minecraft-launcher-core turns this off, and Java 8 then hardly grows past the 1 GB it
+    // starts with, whatever the memory slider says. The last one counts, and ours come after its own.
+    ...(java.major === 8 ? ['-XX:+UseAdaptiveSizePolicy'] : []),
     ...vanillaJvm,
     `-XX:ErrorFile=${path.join(crashDir, 'hs_err_pid%p.log')}`
   ];
@@ -3726,7 +3802,7 @@ async function launchOne(opts, held) {
     } catch { /* no log yet */ }
     try {
       fs.appendFileSync(path.join(gameDir, 'launcher.log'),
-        `[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] [Pink Pony launcher]: launcher ${app.getVersion()}, Java ${java.major}, Mojang JVM flags: ${vanillaJvm.join(' ') || 'none'}\n`);
+        `[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] [Pink Pony launcher]: launcher ${app.getVersion()}, Java ${java.name || java.major}, Mojang JVM flags: ${vanillaJvm.join(' ') || 'none'}\n`);
     } catch { /* never worth failing a launch over */ }
   }
 
