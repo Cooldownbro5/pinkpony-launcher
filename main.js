@@ -3789,7 +3789,8 @@ async function launchOne(opts, held) {
     ...(java.major >= 22 ? ['-XX:+IgnoreUnrecognizedVMOptions'] : []),
     // minecraft-launcher-core turns this off, and Java 8 then hardly grows past the 1 GB it
     // starts with, whatever the memory slider says. The last one counts, and ours come after its own.
-    ...(java.major === 8 ? ['-XX:+UseAdaptiveSizePolicy'] : []),
+    // Room for the game's code: from 21 MB up, Java 8 stops the game for a full cleanup each time that fills (1.3.35).
+    ...(java.major === 8 ? ['-XX:+UseAdaptiveSizePolicy', '-XX:MetaspaceSize=192M'] : []),
     ...vanillaJvm,
     `-XX:ErrorFile=${path.join(crashDir, 'hs_err_pid%p.log')}`
   ];
@@ -3896,7 +3897,7 @@ async function launchOne(opts, held) {
       // flag with no value - which 1.8.9 refuses to start with.
       authorization: forge ? { ...account.token, user_properties: '{}' } : account.token,
       version: { number: mcVersion, type: 'release', custom },
-      memory: { max: `${settings.memory}M`, min: '1024M' },
+      memory: { max: `${settings.memory}M`, min: `${javaRules.startMemory(settings.memory, java.major)}M` },
       javaPath: run.path,     // chosen per version above - see ensureJava; javaw: see detachedJava
       // minecraft-launcher-core always passes -XX:-UseAdaptiveSizePolicy, a
       // Parallel-GC flag newer JVMs have been retiring. A JVM that no longer

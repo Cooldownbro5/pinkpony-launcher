@@ -194,4 +194,13 @@ async function unzipInto(buf, dir, folder, progress = () => {}) {
   return files;
 }
 
-module.exports = { JAVA8, hasOwn8, unzipInto, fits, offlineNeed, java8Candidates, pickInstalled, missingMessage, trustsMojang, MOJANG_ROOT };
+/**
+ * How much memory the game starts with, in MB (1.3.35). From 1 GB, Java 8 filled it up with the first world and
+ * stopped the game for a full cleanup, so: half of what the slider allows, at most 3 GB. Newer Javas keep 1 GB.
+ */
+function startMemory(max, major) {
+  const most = Number(max) || 0;
+  return major === 8 ? Math.max(1024, Math.min(3072, Math.floor(most / 2))) : 1024;
+}
+
+module.exports = { startMemory, JAVA8, hasOwn8, unzipInto, fits, offlineNeed, java8Candidates, pickInstalled, missingMessage, trustsMojang, MOJANG_ROOT };
